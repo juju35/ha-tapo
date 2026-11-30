@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "tapo_cameras"
-VERSION: Final = "1.3.3"
+VERSION: Final = "1.3.4"
 
 CONF_CLOUD_PASSWORD: Final = "cloud_password"
 CONF_CONTROL_PORT: Final = "control_port"
@@ -129,6 +129,9 @@ ONVIF_PULL_RETRIES: Final = 3
 # A long pull the camera cuts at its end is shortened, down to this.
 ONVIF_MIN_PULL_TIMEOUT: Final = 5.0
 ONVIF_SUBSCRIPTION_TTL: Final = timedelta(minutes=10)
+# A subscription that answered but ended sooner than this is short-lived: after two in a row, the
+# next ones wait (ONVIF_RETRY_BACKOFF) instead of subscribing again at once.
+ONVIF_MIN_SUBSCRIPTION_LIFE: Final = 60.0
 
 EVENT_TAPO: Final = f"{DOMAIN}_event"
 
