@@ -2,7 +2,8 @@
 
 The subscription is held for the whole life of the entry: it is renewed before it expires, and
 when the camera drops it (reboot, Wi-Fi loss, firmware update) it is created again with a backoff.
-Binary sensors exist from the start and are only unavailable while no subscription is active.
+Binary sensors exist from the start and are only unavailable while no subscription is active, or,
+after a subscription the camera accepted but never answered, until a pull is answered again.
 Cameras end a detection and start it again every few seconds while something moves: a state stays
 on `hold` seconds after the camera ends it, and a new start in the meantime keeps it on.
 Some firmwares never send the "end" of an event: a state still on after `motion_timeout` seconds
@@ -31,6 +32,7 @@ from .const import (
     ONVIF_MESSAGE_LIMIT,
     ONVIF_MIN_PULL_INTERVAL,
     ONVIF_MIN_PULL_TIMEOUT,
+    ONVIF_MIN_SUBSCRIPTION_LIFE,
     ONVIF_PULL_GRACE,
     ONVIF_PULL_RETRIES,
     ONVIF_PULL_TIMEOUT,
@@ -187,10 +189,13 @@ class OnvifEvents:
 
     async def _run(self) -> None:
         failures = 0
-        # The last subscription was accepted but no pull of it was answered.
+        # Short-lived subscriptions in a row (answered, then ended within ONVIF_MIN_SUBSCRIPTION_LIFE).
+        short_lived = 0
+        # No pull answered since a subscription was accepted and left unanswered.
         unanswered = False
         while True:
             camera = manager = None
+            started = time.monotonic()
             # A subscription that worked and then ends is replaced at once, its sensors staying
             # available: they only turn unavailable when a new one can't be made.
             quiet = self._answered and self.connected
@@ -212,9 +217,21 @@ class OnvifEvents:
                 if self._answered:
                     _LOGGER.debug("%s: event subscription lost (%s), subscribing again", self.host, err)
             await self._close(camera, manager)
-            unanswered = subscribed and not self._answered
+            # Cleared only by an answer: a failed subscribe in between doesn't make the next
+            # subscription available before the camera answers it.
+            unanswered = not self._answered and (subscribed or unanswered)
             if self._answered:
                 failures = 0
+                if time.monotonic() - started >= ONVIF_MIN_SUBSCRIPTION_LIFE:
+                    short_lived = 0
+                    continue
+                short_lived += 1
+                if short_lived >= 2:
+                    # Answers once then fails, again and again: wait between subscriptions, the
+                    # sensors staying available (the camera does answer).
+                    delay = ONVIF_RETRY_BACKOFF[min(short_lived - 2, len(ONVIF_RETRY_BACKOFF) - 1)]
+                    _LOGGER.debug("%s: short-lived event subscriptions, next one in %s s", self.host, delay)
+                    await self._backoff(delay)
                 continue
             if quiet and error is None:
                 continue

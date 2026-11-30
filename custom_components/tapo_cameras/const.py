@@ -129,6 +129,9 @@ ONVIF_PULL_RETRIES: Final = 3
 # A long pull the camera cuts at its end is shortened, down to this.
 ONVIF_MIN_PULL_TIMEOUT: Final = 5.0
 ONVIF_SUBSCRIPTION_TTL: Final = timedelta(minutes=10)
+# A subscription that answered but ended sooner than this is short-lived: after two in a row, the
+# next ones wait (ONVIF_RETRY_BACKOFF) instead of subscribing again at once.
+ONVIF_MIN_SUBSCRIPTION_LIFE: Final = 60.0
 
 EVENT_TAPO: Final = f"{DOMAIN}_event"
 
