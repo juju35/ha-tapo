@@ -187,42 +187,48 @@ class OnvifEvents:
 
     async def _run(self) -> None:
         failures = 0
+        # The last subscription was accepted but no pull of it was answered.
+        unanswered = False
         while True:
             camera = manager = None
-            started = time.monotonic()
             # A subscription that worked and then ends is replaced at once, its sensors staying
             # available: they only turn unavailable when a new one can't be made.
             quiet = self._answered and self.connected
             self._answered = False
+            error: str | None = None
+            subscribed = False
             try:
                 camera, manager = await self._subscribe()
-                service = manager.get_service()
-                self._set_connected(True, None)
-                failures = 0
-                await self._pull(service)
+                subscribed = True
+                if not unanswered:
+                    self._set_connected(True, None)
+                await self._pull(manager.get_service())
                 _LOGGER.debug("%s: event subscription lost, subscribing again", self.host)
             except asyncio.CancelledError:
                 await self._close(camera, manager)
                 raise
             except Exception as err:  # noqa: BLE001 - any failure of the camera or the library means "retry"
-                await self._close(camera, manager)
+                error = str(err) or type(err).__name__
                 if self._answered:
                     _LOGGER.debug("%s: event subscription lost (%s), subscribing again", self.host, err)
-                    continue
-                delay = ONVIF_RETRY_BACKOFF[min(failures, len(ONVIF_RETRY_BACKOFF) - 1)]
-                failures += 1
-                level = logging.WARNING if failures == 3 else logging.DEBUG
-                _LOGGER.log(level, "%s: events unavailable (%s), retrying in %s s", self.host, err, delay)
-                self._set_connected(False, str(err) or type(err).__name__)
-                await self._backoff(delay)
-                continue
             await self._close(camera, manager)
-            if self._answered or quiet:
+            unanswered = subscribed and not self._answered
+            if self._answered:
+                failures = 0
                 continue
-            self._set_connected(False, "subscription lost")
-            # A subscription the camera drops right away: don't subscribe again in a tight loop.
-            if time.monotonic() - started < ONVIF_SUBSCRIPTION_TTL.total_seconds():
-                await self._backoff(ONVIF_RETRY_BACKOFF[0])
+            if quiet and error is None:
+                continue
+            # No answer from this subscription: the camera is down, or it accepts the subscription but
+            # fails its pulls (or drops it at once). The sensors are unavailable until a pull is
+            # answered, and the next try waits longer each time: a camera in that state no longer
+            # switches them between off and unavailable every few seconds.
+            delay = ONVIF_RETRY_BACKOFF[min(failures, len(ONVIF_RETRY_BACKOFF) - 1)]
+            failures += 1
+            level = logging.WARNING if failures == 3 else logging.DEBUG
+            reason = error or "subscription lost"
+            _LOGGER.log(level, "%s: events unavailable (%s), retrying in %s s", self.host, reason, delay)
+            self._set_connected(False, reason)
+            await self._backoff(delay)
 
     @staticmethod
     async def _backoff(delay: float) -> None:
@@ -262,7 +268,9 @@ class OnvifEvents:
                 await self._backoff(ONVIF_MIN_PULL_INTERVAL)
                 continue
             cut = 0
-            self._answered = True
+            if not self._answered:
+                self._answered = True
+                self._set_connected(True, None)
             messages = getattr(response, "NotificationMessage", None) or []
             for message in messages:
                 self.messages += 1

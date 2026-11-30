@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 - 2026-12-01
+
+### Fixes
+- **Detection sensors flapping between off and unavailable every few seconds** (#23): a camera that accepts the event subscription but fails every pull made the sensors available at each new subscription, then unavailable again, and was subscribed to again every 5 s without end. After such a subscription the sensors now stay unavailable until a pull is answered, the retries wait longer each time (5 s, 15 s, 30 s… up to 5 min), and the camera's error is logged as a warning on the third try and shown on the *Event subscription* sensor.
+
 ## 1.3.3 - 2026-11-22
 
 ### Maintenance

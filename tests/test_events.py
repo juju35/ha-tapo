@@ -229,6 +229,37 @@ async def test_camera_down_makes_sensors_unavailable(
     assert _state(hass, "motion").state == "off"
 
 
+async def test_subscription_whose_pulls_fail_does_not_flap(
+    hass: HomeAssistant, with_events: MockConfigEntry, subscription
+) -> None:
+    """A camera that accepts the subscription but fails every pull: unavailable, retried less and less often."""
+    events = with_events.runtime_data.events
+    events.async_stop()
+    events._set_connected(False, None)
+    changes = []
+    remove = events.async_add_listener(lambda: changes.append(events.connected))
+    service = subscription.manager.get_service.return_value
+    service.PullMessages.side_effect = Exception("Unknown action")
+    waits = []
+
+    async def wait(delay):
+        waits.append(delay)
+        if len(waits) == 4:
+            raise asyncio.CancelledError
+
+    with patch.object(OnvifEvents, "_backoff", side_effect=wait):
+        events.async_start()
+        with pytest.raises(asyncio.CancelledError):
+            await events._task
+    remove()
+    assert waits == [5, 15, 30, 60]
+    # Available once, on the first subscription, then no longer until a pull is answered.
+    assert changes[0] is True
+    assert True not in changes[1:]
+    assert events.last_error == "Unknown action"
+    assert _state(hass, "motion").state == "unavailable"
+
+
 async def test_cut_pulls_retried_and_shortened(hass: HomeAssistant, with_events: MockConfigEntry, subscription) -> None:
     """A camera that cuts long pulls: pulled again on the same subscription, then with a shorter timeout."""
     events = with_events.runtime_data.events
