@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.5 - 2026-12-03
+
+### Fixes
+- **Quieter logs for an unreachable camera**: on Home Assistant 2026.12 and later, a camera that does not answer is reported with `UpdateFailedUnreachable`, which Home Assistant logs at info level instead of as an error. Older versions behave as before.
+
 ## 1.3.4 - 2026-12-01
 
 ### Fixes
