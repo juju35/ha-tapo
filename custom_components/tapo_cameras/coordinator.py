@@ -14,6 +14,11 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+try:  # Home Assistant 2026.12+: an unreachable camera is logged at info level, not as an error
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:  # older Home Assistant
+    UpdateFailedUnreachable = UpdateFailed
 from pytapo import Tapo
 
 from .api import (
@@ -113,7 +118,7 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
                 translation_placeholders={"host": self.client.host, "seconds": str(err.retry_after)},
             ) from err
         except TapoError as err:
-            raise UpdateFailed(
+            raise UpdateFailedUnreachable(
                 translation_domain=DOMAIN,
                 translation_key="cannot_connect",
                 translation_placeholders={"host": self.client.host, "error": str(err)},
