@@ -1,5 +1,6 @@
 # ha-tapo
 
+<!-- ha-marketplace:exclude-start -->
 [![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Marketplace Validation](https://github.com/juju35/ha-tapo/actions/workflows/hacs.yml/badge.svg)](https://github.com/juju35/ha-tapo/actions/workflows/hacs.yml)
 [![Validate](https://github.com/juju35/ha-tapo/actions/workflows/validate.yml/badge.svg)](https://github.com/juju35/ha-tapo/actions/workflows/validate.yml)
@@ -7,6 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/juju35/ha-tapo)](https://github.com/juju35/ha-tapo/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/juju35/ha-tapo/blob/main/LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/julienstep9)
+<!-- ha-marketplace:exclude-end -->
 
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-tapo/main/custom_components/tapo_cameras/brand/icon.png" alt="Tapo Cameras" width="120"></p>
 
@@ -61,6 +63,7 @@ Tapo cameras shown by [Camera](https://github.com/juju35/ha-camera): live stream
 - From Home Assistant, the camera must be reachable on ports **443** (settings), **554** (RTSP stream) and **2020** (ONVIF events). These are local ports: never forward them on your router
 - Use only one integration per camera: the camera accepts few simultaneous connections
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Via the Marketplace (recommended)
@@ -81,6 +84,7 @@ Or manually:
 ### Manual
 
 Copy `custom_components/tapo_cameras/` to `/config/custom_components/tapo_cameras/`, then restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
