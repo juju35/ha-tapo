@@ -28,8 +28,8 @@ _AUTH_MARKERS = ("invalid authentication data", "invalid login credentials", "-4
 _PRIVACY_MARKERS = ("-64324", "privacy mode is on")
 
 # Methods the batched request asks for that a camera may answer with an invalid response,
-# dropped on a retry once the whole batch has failed.
-_FRAGILE_METHODS = ["getAudioConfig"]
+# dropped on a retry once the whole batch has failed (the night light status is newly asked of every camera).
+_FRAGILE_METHODS = ["getAudioConfig", "getNightlightStatus"]
 
 
 class TapoError(Exception):

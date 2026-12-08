@@ -3,7 +3,7 @@
 ## 1.4.0 - 2026-12-08
 
 ### Features
-- **Baby cameras (Tapo C840)**: the night light becomes a `light` entity, with on/off and brightness; its type, auto-off timeout and remaining time are attributes.
+- **Baby cameras (Tapo C840)**: the night light becomes a `light` entity, with on/off and brightness; its type, auto-off timeout and remaining time are attributes. A camera whose batched answer breaks on the night light request gets it again without it.
 - **Baby detections** of the C840: baby sleep, baby leave, safe fence and caregiver detection selects (off / low / normal / high), and a face cover detection switch. Cameras without them get no new entity.
 
 ### Fixes
