@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "tapo_cameras"
-VERSION: Final = "1.4.0"
+VERSION: Final = "1.4.1"
 
 CONF_CLOUD_PASSWORD: Final = "cloud_password"
 CONF_CONTROL_PORT: Final = "control_port"
@@ -85,6 +85,9 @@ UNUSED_METHODS: Final = frozenset(
 )
 # Requests whose answer rarely changes: asked at setup, after a change, after a new login and
 # every FULL_REFRESH_INTERVAL; the other refreshes keep their last answer.
+# Smart-track kinds a camera reports but refuses to change (the C840's baby tracking answers -40101)
+READ_ONLY_SMART_TRACK: Final = ("baby_enabled",)
+
 SLOW_METHODS: Final = frozenset(
     {
         "getDeviceInfo",

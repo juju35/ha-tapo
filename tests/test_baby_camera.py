@@ -177,3 +177,16 @@ async def test_diagnostics_redact_the_system_alias(hass: HomeAssistant, baby_loa
     assert sys_info["dev_alias"] == "**REDACTED**"
     wan = diagnostics["state"]["getDeviceIpAddress"][0]["network"]["wan"]
     assert wan["pri_dns"] == "**REDACTED**"
+
+
+async def test_no_baby_tracking_switch(hass: HomeAssistant, baby: FakeBabyCamera, entry: MockConfigEntry) -> None:
+    """The C840 reports baby tracking but refuses to change it: no switch, and an old one is removed."""
+    old = er.async_get(hass).async_get_or_create(
+        "switch", DOMAIN, "aa:bb:cc:dd:ee:ff_smart_track_baby_enabled", config_entry=entry
+    )
+    with patch("custom_components.tapo_cameras.camera.async_get_image", return_value=b"jpeg"):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+    assert er.async_get(hass).async_get(old.entity_id) is None
+    assert _entity_id(hass, "switch", "smart_track_baby_enabled") is None
+    assert _entity_id(hass, "switch", "smart_track_people_enabled") is not None

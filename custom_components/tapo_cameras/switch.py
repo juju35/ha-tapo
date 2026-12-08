@@ -9,10 +9,12 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from pytapo import Tapo
 
 from . import TapoConfigEntry
+from .const import DOMAIN, READ_ONLY_SMART_TRACK
 from .coordinator import TapoCoordinator
 from .entity import TapoDescribedEntity, TapoDescriptionMixin
 from .model import TapoData, is_on, on_off
@@ -259,6 +261,13 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     data = coordinator.data
     entities: list[SwitchEntity] = [TapoSwitch(coordinator, d) for d in SWITCHES if d.supported(data)]
-    entities += [TapoSwitch(coordinator, smart_track_description(kind)) for kind in data.smart_track]
+    kinds = [kind for kind in data.smart_track if kind not in READ_ONLY_SMART_TRACK]
+    entities += [TapoSwitch(coordinator, smart_track_description(kind)) for kind in kinds]
+    # A kind the camera reports but refuses to set: drop the switch an earlier version created.
+    registry = er.async_get(hass)
+    base = entry.unique_id or entry.entry_id
+    for kind in READ_ONLY_SMART_TRACK:
+        if entity_id := registry.async_get_entity_id("switch", DOMAIN, f"{base}_smart_track_{kind}"):
+            registry.async_remove(entity_id)
     entities += [TapoAlarmTriggerSwitch(coordinator, name) for name in data.alarm_event_types]
     async_add_entities(entities)
