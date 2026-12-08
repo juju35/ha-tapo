@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.1 - 2026-12-08
+
+### Fixes
+- **No baby tracking switch on the C840**: the camera reports its baby tracking setting but refuses every change to it (error -40101), so the `Smart track baby_enabled` switch is no longer created, and the one an earlier version created is removed. The other tracking switches and auto track are unchanged.
+
 ## 1.4.0 - 2026-12-08
 
 ### Features
