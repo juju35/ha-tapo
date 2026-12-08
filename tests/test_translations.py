@@ -100,7 +100,7 @@ def test_every_translation_key_is_used() -> None:
     used = {
         "binary_sensor": {*binary_sensor.DETECTIONS, "detection", binary_sensor.SUBSCRIPTION.translation_key},
         "button": {d.translation_key for d in button.BUTTONS if d.translation_key},
-        "light": {d.translation_key for d in light.LIGHTS},
+        "light": {d.translation_key for d in light.LIGHTS} | {light.NIGHT_LIGHT.translation_key},
         "number": {d.translation_key for d in number.NUMBERS} | {number.MOVE_ANGLE.translation_key},
         "select": {
             d.translation_key for d in (*select.DETECTIONS, *select.MODES, select.PRESET, select.STREAM_QUALITY)

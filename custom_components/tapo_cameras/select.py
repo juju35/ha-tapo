@@ -47,6 +47,28 @@ class TapoDetectionDescription(SelectEntityDescription, TapoDescriptionMixin):
             data.set(self.method, (*self.path, self.sensitivity_key), raw)
 
 
+def _set_detection(module: str, method: str) -> Callable[[Tapo, bool, str | None], Any]:
+    """Setter of a detection the library has no helper for (baby cameras): `{module: {detection: …}}`."""
+
+    def setter(tapo: Tapo, on: bool, level: str | None) -> Any:
+        detection: dict[str, str] = {"enabled": on_off(on)}
+        if level:
+            detection["sensitivity"] = str(SENSITIVITY_PERCENT[level])
+        return tapo.executeFunction(method, {module: {"detection": detection}})
+
+    return setter
+
+
+def _baby_detection(key: str, method: str, module: str) -> TapoDetectionDescription:
+    return TapoDetectionDescription(
+        key=key,
+        translation_key=key,
+        method=f"get{method}",
+        path=(module, "detection"),
+        setter=_set_detection(module, f"set{method}"),
+    )
+
+
 DETECTIONS: tuple[TapoDetectionDescription, ...] = (
     TapoDetectionDescription(
         key="motion_detection",
@@ -123,6 +145,10 @@ DETECTIONS: tuple[TapoDetectionDescription, ...] = (
         labels=True,
         setter=lambda tapo, on, level: tapo.setTamperDetection(on, level or False),
     ),
+    _baby_detection("baby_sleep_detection", "BabySleepDetectionConfig", "baby_sleep_detection"),
+    _baby_detection("baby_leave_detection", "BabyLeaveDetectionConfig", "baby_leave_detection"),
+    _baby_detection("safe_fence_detection", "SafeFenceDetectionConfig", "safefence_detection"),
+    _baby_detection("caregiver_detection", "CaregiverDetectionConfig", "caregiver_detection"),
 )
 
 

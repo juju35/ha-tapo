@@ -17,7 +17,7 @@ from typing import Any, TypeVar
 from homeassistant.core import HomeAssistant
 from pytapo import Tapo
 
-from .const import CONTROL_USER, RECONNECT_BACKOFF, REQUEST_TIMEOUT
+from .const import CONTROL_USER, EXTRA_REQUESTS, RECONNECT_BACKOFF, REQUEST_TIMEOUT
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -177,13 +177,37 @@ class TapoClient:
 
         def get_most(tapo: Tapo) -> dict[str, list[Any]]:
             try:
-                return tapo.getMost(omit_methods=omit_methods)
+                state = tapo.getMost(omit_methods=omit_methods)
             except Exception:
                 # Some firmwares answer the batch with invalid JSON because of one method.
                 _LOGGER.debug("Batched request to %s failed, retrying without %s", self.host, _FRAGILE_METHODS)
-                return tapo.getMost(omit_methods=sorted({*omit_methods, *_FRAGILE_METHODS}))
+                state = tapo.getMost(omit_methods=sorted({*omit_methods, *_FRAGILE_METHODS}))
+            if isinstance(state, dict):
+                state.update(self._get_extra(tapo, omit))
+            return state
 
         return await self.async_call(get_most)
+
+    def _get_extra(self, tapo: Tapo, omit: frozenset[str]) -> dict[str, list[Any]]:
+        """The requests the library's batch lacks, in a second batch; False for each one refused."""
+        extra: dict[str, list[Any]] = {method: [False] for method in EXTRA_REQUESTS}
+        requests = [{"method": m, "params": p} for m, p in EXTRA_REQUESTS.items() if m not in omit]
+        if not requests:
+            return extra
+        try:
+            responses = tapo.executeFunction("multipleRequest", {"requests": requests})
+        except Exception:  # noqa: BLE001 - optional features: the main state stands without them
+            _LOGGER.debug("Extra requests to %s failed", self.host, exc_info=True)
+            return extra
+        if not isinstance(responses, list):
+            return extra
+        for response in responses:
+            if not isinstance(response, dict) or response.get("method") not in extra:
+                continue
+            result = response.get("result")
+            if response.get("error_code", 0) == 0 and isinstance(result, dict) and result:
+                extra[response["method"]] = [result]
+        return extra
 
     async def async_close(self) -> None:
         async with self._lock:

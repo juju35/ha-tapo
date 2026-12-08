@@ -79,6 +79,11 @@ NUMBERS: tuple[TapoNumberDescription, ...] = (
         native_step=1,
         method="getWhitelampConfig",
         path=("image", "switch", "wtl_intensity_level"),
+        # Cameras without a white lamp keep a level too, with an intensity range of "0".
+        supported_fn=lambda data: (
+            data.has("getWhitelampConfig", "image", "switch", "wtl_intensity_level")
+            and str(data.get("getWhitelampCapability", "image_capability", "white_lamp", "wtl_intensity_range")) != "0"
+        ),
         max_fn=lambda data: _int(
             data.get("getWhitelampCapability", "image_capability", "white_lamp", "wtl_intensity_range")
         ),

@@ -32,6 +32,17 @@ class TapoSwitchDescription(SwitchEntityDescription, TapoDescriptionMixin):
 
 SWITCHES: tuple[TapoSwitchDescription, ...] = (
     TapoSwitchDescription(
+        key="face_cover_detection",
+        translation_key="face_cover_detection",
+        entity_category=EntityCategory.CONFIG,
+        method="getFacecoverDetectionConfig",
+        path=("facecover_detection", "detection", "enabled"),
+        # Baby cameras: no sensitivity, the camera watches the mouth and nose.
+        setter=lambda tapo, on: tapo.executeFunction(
+            "setFacecoverDetectionConfig", {"facecover_detection": {"detection": {"enabled": on_off(on)}}}
+        ),
+    ),
+    TapoSwitchDescription(
         key="privacy_mode",
         translation_key="privacy_mode",
         method="getLensMaskConfig",

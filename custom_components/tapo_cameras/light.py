@@ -1,4 +1,4 @@
-"""Lights: the spotlight (white lamp) and the floodlight of the cameras that have one."""
+"""Lights: the spotlight (white lamp), the floodlight and the night light of the cameras that have one."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from homeassistant.components.light import ColorMode, LightEntity, LightEntityDescription
+from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity, LightEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from pytapo import Tapo
@@ -31,6 +31,11 @@ LIGHTS = (
         translation_key="spotlight",
         method="getWhitelampStatus",
         path=("status",),
+        # Cameras without a white lamp answer the status too, with an intensity range of "0".
+        supported_fn=lambda data: (
+            data.has("getWhitelampStatus", "status")
+            and str(data.get("getWhitelampCapability", "image_capability", "white_lamp", "wtl_intensity_range")) != "0"
+        ),
         # The camera only offers "toggle": called only when the state differs.
         switch=lambda tapo, _on: tapo.reverseWhitelampStatus(),
         to_raw=lambda on: "1" if on else "0",
@@ -44,6 +49,21 @@ LIGHTS = (
         to_raw=lambda on: 1 if on else 0,
     ),
 )
+
+
+NIGHT_LIGHT = TapoLightDescription(
+    key="night_light",
+    translation_key="night_light",
+    method="getNightlightStatus",
+    path=("state",),
+    switch=lambda tapo, on: tapo.manualNightlightOp(on),
+    to_raw=lambda on: "on" if on else "off",
+)
+
+
+def _to_intensity(brightness: int) -> int:
+    """Home Assistant brightness (1-255) to the night light intensity (1-100)."""
+    return max(1, min(100, round(brightness * 100 / 255)))
 
 
 class TapoLight(TapoDescribedEntity, LightEntity):
@@ -72,8 +92,55 @@ class TapoLight(TapoDescribedEntity, LightEntity):
         await self._async_set(False)
 
 
+class TapoNightLight(TapoLight):
+    """The night light of a baby camera: on/off and intensity."""
+
+    _attr_color_mode = ColorMode.BRIGHTNESS
+    _attr_supported_color_modes = frozenset({ColorMode.BRIGHTNESS})
+
+    def _status(self, key: str) -> Any:
+        return self.data.get("getNightlightStatus", key)
+
+    @property
+    def brightness(self) -> int | None:
+        intensity = self._status("intensity")
+        try:
+            return round(int(intensity) * 255 / 100)
+        except (TypeError, ValueError):
+            return None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {
+            "light_type": self._status("type"),
+            "auto_off_timeout": self._status("auto_off_timeout"),
+            "remaining_time": self._status("rest_time"),
+        }
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        intensity = _to_intensity(kwargs[ATTR_BRIGHTNESS]) if ATTR_BRIGHTNESS in kwargs else None
+        switch_on = not self.is_on
+
+        def command(tapo: Tapo) -> None:
+            if switch_on:
+                tapo.manualNightlightOp(True)
+            if intensity is not None:
+                tapo.setNightlightConfig(intensity)
+
+        def apply(data: TapoData) -> None:
+            data.set("getNightlightStatus", ("state",), "on")
+            if intensity is not None:
+                data.set("getNightlightStatus", ("intensity",), intensity)
+
+        if switch_on or intensity is not None:
+            await self.coordinator.async_command(command, apply=apply, retry=False)
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities(TapoLight(coordinator, d) for d in LIGHTS if d.supported(coordinator.data))
+    entities: list[TapoLight] = [TapoLight(coordinator, d) for d in LIGHTS if d.supported(coordinator.data)]
+    if NIGHT_LIGHT.supported(coordinator.data):
+        entities.append(TapoNightLight(coordinator, NIGHT_LIGHT))
+    async_add_entities(entities)

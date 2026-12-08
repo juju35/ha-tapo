@@ -156,6 +156,20 @@
       },
       "floodlight": {
         "name": "Floodlight"
+      },
+      "night_light": {
+        "name": "Night light",
+        "state_attributes": {
+          "light_type": {
+            "name": "Light type"
+          },
+          "auto_off_timeout": {
+            "name": "Auto-off timeout"
+          },
+          "remaining_time": {
+            "name": "Remaining time"
+          }
+        }
       }
     },
     "number": {
@@ -300,6 +314,42 @@
           "hd": "HD",
           "sd": "SD"
         }
+      },
+      "baby_sleep_detection": {
+        "name": "Baby sleep detection",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High"
+        }
+      },
+      "baby_leave_detection": {
+        "name": "Baby leave detection",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High"
+        }
+      },
+      "safe_fence_detection": {
+        "name": "Safe fence detection",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High"
+        }
+      },
+      "caregiver_detection": {
+        "name": "Caregiver detection",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High"
+        }
       }
     },
     "sensor": {
@@ -384,6 +434,9 @@
       },
       "alarm_trigger": {
         "name": "Alarm on {type}"
+      },
+      "face_cover_detection": {
+        "name": "Face cover detection"
       }
     }
   },
