@@ -122,7 +122,7 @@ async def test_batch_retried_without_fragile_method(hass: HomeAssistant, camera:
     )
     client = TapoClient(hass, "1.2.3.4", "secret", 443)
     assert "getDeviceInfo" in await client.async_get_state()
-    camera.tapo.getMost.assert_called_with(omit_methods=["getAudioConfig"])
+    camera.tapo.getMost.assert_called_with(omit_methods=["getAudioConfig", "getNightlightStatus"])
 
 
 async def test_timeout_drops_the_session(hass: HomeAssistant, camera: FakeCamera) -> None:

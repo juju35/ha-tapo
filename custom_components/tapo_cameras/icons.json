@@ -73,6 +73,13 @@
       },
       "floodlight": {
         "default": "mdi:light-flood-down"
+      },
+      "night_light": {
+        "default": "mdi:weather-night",
+        "state": {
+          "off": "mdi:lightbulb-night-outline",
+          "on": "mdi:lightbulb-night"
+        }
       }
     },
     "number": {
@@ -137,6 +144,18 @@
       },
       "stream_quality": {
         "default": "mdi:high-definition"
+      },
+      "baby_sleep_detection": {
+        "default": "mdi:sleep"
+      },
+      "baby_leave_detection": {
+        "default": "mdi:exit-run"
+      },
+      "safe_fence_detection": {
+        "default": "mdi:fence"
+      },
+      "caregiver_detection": {
+        "default": "mdi:human-female-boy"
       }
     },
     "sensor": {
@@ -239,6 +258,9 @@
       },
       "alarm_trigger": {
         "default": "mdi:alarm-light-outline"
+      },
+      "face_cover_detection": {
+        "default": "mdi:emoticon-sick-outline"
       }
     }
   },

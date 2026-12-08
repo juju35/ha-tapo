@@ -36,11 +36,11 @@ Home Assistant integration for TP-Link Tapo cameras, fully local: live stream, p
 - **Changes shown at once**, then confirmed by a refresh 2 s later; several changes in a row (sliders, moves) end in one refresh
 - **No login storms**: after a failed login the integration waits (10 s, 30 s… up to 5 min) instead of hitting a camera that locks itself after too many attempts; a wrong password opens the **re-authentication** flow
 - **Entities follow what the camera answers**: an unsupported setting gets no entity
-- Switches: privacy mode, status LED, notifications, rich notifications, audio recording, microphone mute, noise cancelling, lens distortion correction, flip, auto track, smart track per target, privacy zones, recording to SD card, loop recording, line crossing detection, scheduled reboot, automatic firmware upgrade, diagnose mode, and which detections trigger the alarm (disabled by default)
-- Selects: motion, person, vehicle, pet, package, baby crying, barking, meowing, glass break and tamper detection (off / low / normal / high), night vision, day/night mode, light frequency, presets, stream quality
+- Switches: privacy mode, face cover detection (baby cameras), status LED, notifications, rich notifications, audio recording, microphone mute, noise cancelling, lens distortion correction, flip, auto track, smart track per target, privacy zones, recording to SD card, loop recording, line crossing detection, scheduled reboot, automatic firmware upgrade, diagnose mode, and which detections trigger the alarm (disabled by default)
+- Selects: motion, person, vehicle, pet, package, baby crying, barking, meowing, glass break, tamper, baby sleep, baby leave, safe fence and caregiver detection (off / low / normal / high), night vision, day/night mode, light frequency, presets, stream quality
 - Numbers: speaker and microphone volume, motion sensitivity, spotlight intensity, step of the move buttons
 - Buttons: reboot, move up / down / left / right, calibrate, format SD card (disabled by default)
-- Siren (the camera's alarm), spotlight and floodlight lights, firmware update entity
+- Siren (the camera's alarm), spotlight and floodlight lights (only on cameras that have one), night light with brightness on baby cameras (C840), firmware update entity
 - Sensors: Wi-Fi signal, SD card status, free space and size; Wi-Fi network, connection type and IP address (disabled by default)
 - Actions to pan/tilt by an angle and to go to, save or delete a preset
 - **DHCP discovery**, and a camera that changes address is followed by its MAC address

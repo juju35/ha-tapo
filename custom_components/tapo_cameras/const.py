@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "tapo_cameras"
-VERSION: Final = "1.3.5"
+VERSION: Final = "1.4.0"
 
 CONF_CLOUD_PASSWORD: Final = "cloud_password"
 CONF_CONTROL_PORT: Final = "control_port"
@@ -68,7 +68,6 @@ UNUSED_METHODS: Final = frozenset(
         "getLightTypeList",
         "getLinkageTargetCapability",
         "getMediaEncrypt",
-        "getNightlightStatus",
         "getPatrolSchedule",
         "getPirDetCapability",
         "getPirDetConfig",
@@ -101,8 +100,20 @@ SLOW_METHODS: Final = frozenset(
         "getSmartTrackConfig",
         "getDiagnoseMode",
         "getCircularRecordingConfig",
+        "getMusicList",
     }
 )
+# Requests the library's batched read does not know, asked in a second batch (baby camera features).
+# A camera that lacks them refuses them at the first full refresh; they are then left out like any
+# unsupported request.
+EXTRA_REQUESTS: Final = {
+    "getBabySleepDetectionConfig": {"baby_sleep_detection": {"name": ["detection"]}},
+    "getBabyLeaveDetectionConfig": {"baby_leave_detection": {"name": ["detection"]}},
+    "getSafeFenceDetectionConfig": {"safefence_detection": {"name": ["detection"]}},
+    "getCaregiverDetectionConfig": {"caregiver_detection": {"name": ["detection"]}},
+    "getFacecoverDetectionConfig": {"facecover_detection": {"name": ["detection"]}},
+    "getMusicList": {"music": {"get_music_list": {}}},
+}
 FULL_REFRESH_INTERVAL: Final = timedelta(minutes=10)
 # An answer that failed this time is replaced by the last good one for at most this long
 # (requests refused in privacy mode, a busy camera): entities don't flap to unavailable.
