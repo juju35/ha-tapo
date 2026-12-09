@@ -131,6 +131,9 @@
       }
     },
     "button": {
+      "reboot": {
+        "name": "Restart"
+      },
       "move_up": {
         "name": "Move up"
       },
@@ -353,6 +356,9 @@
       }
     },
     "sensor": {
+      "signal_strength": {
+        "name": "Signal strength"
+      },
       "ssid": {
         "name": "Wi-Fi network"
       },
@@ -437,6 +443,11 @@
       },
       "face_cover_detection": {
         "name": "Face cover detection"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
       }
     }
   },

@@ -50,6 +50,7 @@ class TapoSensorDescription(SensorEntityDescription):
 SENSORS: tuple[TapoSensorDescription, ...] = (
     TapoSensorDescription(
         key="signal_strength",
+        translation_key="signal_strength",
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,

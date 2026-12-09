@@ -94,19 +94,38 @@ def test_entity_names_not_translated(language: str):
 
 def test_every_translation_key_is_used() -> None:
     """Each entity translation key of en.json belongs to an entity, and the other way round."""
-    from custom_components.tapo_cameras import binary_sensor, button, light, number, select, sensor, siren, switch
+    from custom_components.tapo_cameras import (
+        binary_sensor,
+        button,
+        light,
+        number,
+        select,
+        sensor,
+        siren,
+        switch,
+        update,
+    )
 
     english = json.loads((TRANSLATIONS / "en.json").read_text(encoding="utf-8"))["entity"]
     used = {
         "binary_sensor": {*binary_sensor.DETECTIONS, "detection", binary_sensor.SUBSCRIPTION.translation_key},
-        "button": {d.translation_key for d in button.BUTTONS if d.translation_key},
+        "button": {d.translation_key for d in button.BUTTONS},
         "light": {d.translation_key for d in light.LIGHTS} | {light.NIGHT_LIGHT.translation_key},
         "number": {d.translation_key for d in number.NUMBERS} | {number.MOVE_ANGLE.translation_key},
         "select": {
             d.translation_key for d in (*select.DETECTIONS, *select.MODES, select.PRESET, select.STREAM_QUALITY)
         },
-        "sensor": {d.translation_key for d in sensor.SENSORS if d.translation_key},
+        "sensor": {d.translation_key for d in sensor.SENSORS},
         "siren": {siren.SIREN.translation_key},
         "switch": {d.translation_key for d in switch.SWITCHES} | {"smart_track", "alarm_trigger"},
+        "update": {update.FIRMWARE.translation_key},
     }
     assert {platform: set(keys) for platform, keys in english.items()} == used
+
+
+def test_every_entity_has_a_translation_key() -> None:
+    """Without one, Home Assistant names the entity after its device class, translated (e.g. "Force du signal")."""
+    from custom_components.tapo_cameras import button, sensor, update
+
+    for description in (*button.BUTTONS, *sensor.SENSORS, update.FIRMWARE):
+        assert description.translation_key, description.key

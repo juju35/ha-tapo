@@ -34,6 +34,7 @@ def _move(pan: int, tilt: int) -> Callable[[Tapo, float], Any]:
 BUTTONS: tuple[TapoButtonDescription, ...] = (
     TapoButtonDescription(
         key="reboot",
+        translation_key="reboot",
         device_class=ButtonDeviceClass.RESTART,
         entity_category=EntityCategory.CONFIG,
         press=lambda tapo, _angle: tapo.reboot(),

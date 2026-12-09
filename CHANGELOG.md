@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.2 - 2026-12-09
+
+### Fixes
+- **Entity names stay in English**: the restart button, the signal strength sensor and the firmware update were named after their device class, in Home Assistant's language (e.g. "Redémarrer", "Force du signal" in French). They are now `Restart`, `Signal strength` and `Firmware` in every language, like the other entities. Existing entity IDs are kept.
+
 ## 1.4.1 - 2026-12-08
 
 ### Fixes
