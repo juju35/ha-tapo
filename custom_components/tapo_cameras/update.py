@@ -24,7 +24,7 @@ PARALLEL_UPDATES = 1
 # The check asks the camera to query TP-Link's servers: not at every refresh.
 SCAN_INTERVAL = timedelta(hours=6)
 
-FIRMWARE = UpdateEntityDescription(key="firmware", device_class=UpdateDeviceClass.FIRMWARE)
+FIRMWARE = UpdateEntityDescription(key="firmware", translation_key="firmware", device_class=UpdateDeviceClass.FIRMWARE)
 # First check after setup, once Home Assistant has started and the camera is not busy.
 FIRST_CHECK = 120
 # Upgrade states the camera reports while downloading or flashing.
