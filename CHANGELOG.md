@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 - 2026-12-13
+
+### Features
+- New icon, in the shared style of the ha-* integrations: a rounded tile in the colour of its family, a white pictogram that says what it does and a round badge for the detail (mdi:webcam + mdi:wifi).
+
 ## 1.4.2 - 2026-12-09
 
 ### Fixes
