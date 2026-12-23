@@ -149,7 +149,8 @@ async def test_sync(hass: HomeAssistant, camera: FakeCamera, entry: MockConfigEn
     assert await hass.config_entries.async_setup(entry.entry_id)
     for _ in range(100):
         await hass.async_add_executor_job(time.sleep, 0.01)  # the clock is frozen for asyncio.sleep
-        if len(list((folder / "2026-12-22").glob("*.mp4"))) == 2:
+        day = [path.suffix for path in (folder / "2026-12-22").glob("*")]
+        if day == [".mp4", ".mp4"]:  # the directory of the copy in progress is gone too
             break
     assert sorted(p.name for p in (folder / "2026-12-22").iterdir()) == [
         "12-00-10_12-01-10.mp4",
