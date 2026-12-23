@@ -65,6 +65,24 @@ BUTTONS: tuple[TapoButtonDescription, ...] = (
         supported_fn=lambda data: data.ptz,
     ),
     TapoButtonDescription(
+        key="patrol_horizontal",
+        translation_key="patrol_horizontal",
+        press=lambda tapo, _angle: tapo.setCruise(True, "x"),
+        supported_fn=lambda data: data.ptz,
+    ),
+    TapoButtonDescription(
+        key="patrol_vertical",
+        translation_key="patrol_vertical",
+        press=lambda tapo, _angle: tapo.setCruise(True, "y"),
+        supported_fn=lambda data: data.ptz,
+    ),
+    TapoButtonDescription(
+        key="patrol_stop",
+        translation_key="patrol_stop",
+        press=lambda tapo, _angle: tapo.setCruise(False),
+        supported_fn=lambda data: data.ptz,
+    ),
+    TapoButtonDescription(
         key="calibrate",
         translation_key="calibrate",
         entity_category=EntityCategory.CONFIG,

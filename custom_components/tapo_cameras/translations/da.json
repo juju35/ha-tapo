@@ -62,7 +62,10 @@
           "detection_hold": "Holdetid for registreringer (s)",
           "motion_timeout": "Sikkerhedstimeout for detektioner (s)",
           "rtsp_transport": "RTSP-transport",
-          "extra_ffmpeg_arguments": "Ekstra FFmpeg-argumenter til snapshots"
+          "extra_ffmpeg_arguments": "Ekstra FFmpeg-argumenter til snapshots",
+          "sync_recordings": "Gem en kopi af optagelserne",
+          "recordings_days": "Dage optagelser gemmes",
+          "recordings_folder": "Mappe til optagelserne"
         },
         "data_description": {
           "scan_interval": "Hvor ofte indstillingerne læses. Detektioner sendes af kameraet uanset dette interval.",
@@ -70,9 +73,15 @@
           "detection_hold": "En registrering forbliver aktiv så længe efter, at kameraet har afsluttet den, så den ikke slukker og tænder hvert par sekunder, mens noget bevæger sig. 0 for at følge kameraet.",
           "motion_timeout": "En detektion uden nyt i så lang tid slås fra. 0 for at holde den aktiv, til kameraet afslutter den.",
           "rtsp_transport": "TCP er det mest pålidelige.",
-          "extra_ffmpeg_arguments": "Tilføjes til FFmpeg-kommandoen, der tager snapshots."
+          "extra_ffmpeg_arguments": "Tilføjes til FFmpeg-kommandoen, der tager snapshots.",
+          "sync_recordings": "Kopierer løbende hver optagelse på SD-kortet til Home Assistant. Fra: en optagelse kopieres, når den afspilles.",
+          "recordings_days": "Ældre kopier slettes; SD-kortet røres aldrig.",
+          "recordings_folder": "Absolut sti. Tom: en egen mappe i Home Assistants medier."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant kan ikke skrive til denne mappe: brug en mediemappe, eller tillad den i konfigurationen."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Kameraet {host} afviste ændringen: {error}"
+    },
+    "recording_not_found": {
+      "message": "Optagelsen blev ikke fundet."
+    },
+    "recordings_failed": {
+      "message": "Optagelserne fra {name} kunne ikke læses: {error}"
     }
   },
   "services": {

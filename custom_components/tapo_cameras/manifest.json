@@ -7,7 +7,9 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "ffmpeg"
+    "ffmpeg",
+    "http",
+    "media_source"
   ],
   "dhcp": [
     {
@@ -29,8 +31,8 @@
     "onvif"
   ],
   "requirements": [
-    "pytapo==3.4.30",
+    "pytapo==3.4.46",
     "onvif-zeep-async>=3.1.12,<5"
   ],
-  "version": "1.5.0"
+  "version": "1.6.0"
 }

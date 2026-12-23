@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 - 2026-12-23
+
+### Features
+- **Recordings of the SD card** in the media browser, by camera and by day: a recording is copied from the camera when it is played, fast and with its sound, then served from Home Assistant.
+- **Keep a copy of the recordings** (option, off by default): every recording is copied as it comes, in a folder per day, and kept for the number of days you choose. The SD card is never touched.
+- **Automatic alarm**: a switch for the alarm itself, its mode (sound, light, both), volume and duration.
+- **Patrol** buttons on pan/tilt cameras: horizontally, vertically, stop.
+- For the cameras that have them: media encryption, HDR, floodlight on detection and PIR detection switches, floodlight intensity, spotlight duration, battery level.
 
 ### Fixes
 - The next major version of the ONVIF library waits for a version of the integration tested with it.

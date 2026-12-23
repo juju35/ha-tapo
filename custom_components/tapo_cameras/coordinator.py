@@ -45,6 +45,7 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
 
     from .events import OnvifEvents
+    from .recordings import Recordings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,6 +57,7 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
 
     config_entry: ConfigEntry
     events: OnvifEvents | None = None
+    recordings: Recordings | None = None
     # Step of the move buttons, in degrees (number entity "move angle").
     move_angle: float = DEFAULT_MOVE_ANGLE
     # Stream of the camera entity (select "stream quality").

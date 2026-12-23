@@ -62,7 +62,10 @@
           "detection_hold": "Čas podržania detekcií (s)",
           "motion_timeout": "Bezpečnostný časový limit detekcií (s)",
           "rtsp_transport": "Prenos RTSP",
-          "extra_ffmpeg_arguments": "Ďalšie argumenty FFmpeg pre snímky"
+          "extra_ffmpeg_arguments": "Ďalšie argumenty FFmpeg pre snímky",
+          "sync_recordings": "Uchovávať kópiu záznamov",
+          "recordings_days": "Počet dní uchovávania záznamov",
+          "recordings_folder": "Priečinok záznamov"
         },
         "data_description": {
           "scan_interval": "Ako často sa čítajú nastavenia. Detekcie posiela kamera bez ohľadu na tento interval.",
@@ -70,9 +73,15 @@
           "detection_hold": "Detekcia zostane aktívna tento čas po tom, čo ju kamera ukončí, aby sa nevypínala a nezapínala každých pár sekúnd, kým sa niečo hýbe. 0 na sledovanie kamery.",
           "motion_timeout": "Detekcia bez nových správ počas tohto času sa vypne. 0 = ponechať aktívnu, kým ju kamera neukončí.",
           "rtsp_transport": "TCP je najspoľahlivejší.",
-          "extra_ffmpeg_arguments": "Pridajú sa k príkazu FFmpeg, ktorý zhotovuje snímky."
+          "extra_ffmpeg_arguments": "Pridajú sa k príkazu FFmpeg, ktorý zhotovuje snímky.",
+          "sync_recordings": "Priebežne kopíruje každý záznam z SD karty do Home Assistanta. Vypnuté: záznam sa skopíruje pri prehrávaní.",
+          "recordings_days": "Staršie kópie sa odstránia; SD karta zostáva nedotknutá.",
+          "recordings_folder": "Absolútna cesta. Prázdne: vlastný priečinok v médiách Home Assistanta."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant nemôže zapisovať do tohto priečinka: použite priečinok médií alebo ho povoľte v konfigurácii."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Kamera {host} odmietla zmenu: {error}"
+    },
+    "recording_not_found": {
+      "message": "Tento záznam sa nenašiel."
+    },
+    "recordings_failed": {
+      "message": "Záznamy kamery {name} sa nepodarilo prečítať: {error}"
     }
   },
   "services": {

@@ -62,7 +62,10 @@
           "detection_hold": "Detection hold time (s)",
           "motion_timeout": "Detection safety timeout (s)",
           "rtsp_transport": "RTSP transport",
-          "extra_ffmpeg_arguments": "Extra FFmpeg arguments for snapshots"
+          "extra_ffmpeg_arguments": "Extra FFmpeg arguments for snapshots",
+          "sync_recordings": "Keep a copy of the recordings",
+          "recordings_days": "Days of recordings kept",
+          "recordings_folder": "Folder of the recordings"
         },
         "data_description": {
           "scan_interval": "How often the settings are read. Detections are pushed by the camera, whatever this interval.",
@@ -70,9 +73,15 @@
           "detection_hold": "A detection stays on this long after the camera ends it, so that it doesn't switch off and on again every few seconds while something moves. 0 to follow the camera.",
           "motion_timeout": "A detection without news for this long is switched off. 0 to keep it on until the camera ends it.",
           "rtsp_transport": "TCP is the most reliable.",
-          "extra_ffmpeg_arguments": "Added to the FFmpeg command that takes snapshots."
+          "extra_ffmpeg_arguments": "Added to the FFmpeg command that takes snapshots.",
+          "sync_recordings": "Copies every recording of the SD card to Home Assistant as it comes. Off: a recording is copied when it is played.",
+          "recordings_days": "Older copies are deleted; the SD card is never touched.",
+          "recordings_folder": "Absolute path. Empty: a folder of its own in Home Assistant's media."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant can't write to this folder: use a media folder, or allow it in the configuration."
     }
   },
   "selector": {
@@ -151,6 +160,15 @@
       },
       "format_sd_card": {
         "name": "Format SD card"
+      },
+      "patrol_horizontal": {
+        "name": "Patrol horizontally"
+      },
+      "patrol_vertical": {
+        "name": "Patrol vertically"
+      },
+      "patrol_stop": {
+        "name": "Stop patrol"
       }
     },
     "light": {
@@ -190,6 +208,15 @@
       },
       "move_angle": {
         "name": "Move step"
+      },
+      "spotlight_duration": {
+        "name": "Spotlight duration"
+      },
+      "floodlight_intensity": {
+        "name": "Floodlight intensity"
+      },
+      "alarm_duration": {
+        "name": "Alarm duration"
       }
     },
     "select": {
@@ -353,6 +380,22 @@
           "normal": "Normal",
           "high": "High"
         }
+      },
+      "alarm_mode": {
+        "name": "Alarm mode",
+        "state": {
+          "sound": "Sound",
+          "light": "Light",
+          "sound_and_light": "Sound and light"
+        }
+      },
+      "alarm_volume": {
+        "name": "Alarm volume",
+        "state": {
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High"
+        }
       }
     },
     "sensor": {
@@ -376,6 +419,9 @@
       },
       "sd_card_total_space": {
         "name": "SD card size"
+      },
+      "battery": {
+        "name": "Battery"
       }
     },
     "siren": {
@@ -443,6 +489,21 @@
       },
       "face_cover_detection": {
         "name": "Face cover detection"
+      },
+      "automatic_alarm": {
+        "name": "Automatic alarm"
+      },
+      "media_encryption": {
+        "name": "Media encryption"
+      },
+      "hdr": {
+        "name": "HDR"
+      },
+      "floodlight_on_detection": {
+        "name": "Floodlight on detection"
+      },
+      "pir_detection": {
+        "name": "PIR detection"
       }
     },
     "update": {
@@ -466,6 +527,12 @@
     },
     "command_failed": {
       "message": "The camera at {host} refused the change: {error}"
+    },
+    "recording_not_found": {
+      "message": "This recording was not found."
+    },
+    "recordings_failed": {
+      "message": "The recordings of {name} could not be read: {error}"
     }
   },
   "services": {

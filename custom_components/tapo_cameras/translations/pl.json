@@ -62,7 +62,10 @@
           "detection_hold": "Czas podtrzymania wykryć (s)",
           "motion_timeout": "Limit bezpieczeństwa wykryć (s)",
           "rtsp_transport": "Transport RTSP",
-          "extra_ffmpeg_arguments": "Dodatkowe argumenty FFmpeg dla zrzutów"
+          "extra_ffmpeg_arguments": "Dodatkowe argumenty FFmpeg dla zrzutów",
+          "sync_recordings": "Zachowuj kopię nagrań",
+          "recordings_days": "Liczba dni przechowywania nagrań",
+          "recordings_folder": "Folder nagrań"
         },
         "data_description": {
           "scan_interval": "Jak często odczytywane są ustawienia. Wykrycia są wysyłane przez kamerę niezależnie od tego interwału.",
@@ -70,9 +73,15 @@
           "detection_hold": "Wykrycie pozostaje aktywne przez ten czas po zakończeniu go przez kamerę, aby nie wyłączało się i nie włączało co kilka sekund, gdy coś się porusza. 0, aby podążać za kamerą.",
           "motion_timeout": "Wykrycie bez nowych informacji przez ten czas zostaje wyłączone. 0, aby było aktywne, dopóki kamera go nie zakończy.",
           "rtsp_transport": "TCP jest najbardziej niezawodny.",
-          "extra_ffmpeg_arguments": "Dodawane do polecenia FFmpeg wykonującego zrzuty."
+          "extra_ffmpeg_arguments": "Dodawane do polecenia FFmpeg wykonującego zrzuty.",
+          "sync_recordings": "Kopiuje na bieżąco każde nagranie z karty SD do Home Assistanta. Wyłączone: nagranie jest kopiowane podczas odtwarzania.",
+          "recordings_days": "Starsze kopie są usuwane; karta SD pozostaje nietknięta.",
+          "recordings_folder": "Ścieżka bezwzględna. Puste: osobny folder w multimediach Home Assistanta."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant nie może zapisywać w tym folderze: użyj folderu multimediów lub zezwól na niego w konfiguracji."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Kamera {host} odrzuciła zmianę: {error}"
+    },
+    "recording_not_found": {
+      "message": "Nie znaleziono tego nagrania."
+    },
+    "recordings_failed": {
+      "message": "Nie udało się odczytać nagrań {name}: {error}"
     }
   },
   "services": {

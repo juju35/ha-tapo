@@ -22,6 +22,7 @@ from .const import (
     CONF_DETECTION_HOLD,
     CONF_MOTION_TIMEOUT,
     CONF_ONVIF_EVENTS,
+    CONF_SYNC_RECORDINGS,
     DEFAULT_CONTROL_PORT,
     DEFAULT_DETECTION_HOLD,
     DEFAULT_MOTION_TIMEOUT,
@@ -34,6 +35,7 @@ from .const import (
 )
 from .coordinator import TapoCoordinator
 from .events import OnvifEvents
+from .recordings import Recordings, RecordingView
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -63,7 +65,8 @@ ENTITY_SERVICES = {
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the camera actions (pan/tilt and presets)."""
+    """Register the camera actions (pan/tilt and presets) and the address of the recordings."""
+    hass.http.register_view(RecordingView(hass))
     # Home Assistant before 2025.10: registered by the camera platform instead (camera.py).
     if hasattr(service, "async_register_platform_entity_service"):
         for name, (schema, method) in ENTITY_SERVICES.items():
@@ -98,8 +101,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: TapoConfigEntry) -> bool
         )
         coordinator.events.async_start()
 
+    coordinator.recordings = Recordings(hass, entry, client)
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if options.get(CONF_SYNC_RECORDINGS) and coordinator.recordings.available:
+        entry.async_create_background_task(hass, coordinator.recordings.async_sync(), f"{DOMAIN} recordings")
     return True
 
 

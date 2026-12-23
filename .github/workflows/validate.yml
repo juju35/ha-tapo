@@ -102,7 +102,7 @@ jobs:
 
       # 0.13.269 pins homeassistant==2025.8.0, the minimum in hacs.json.
       - name: Install dependencies
-        run: pip install pytest-homeassistant-custom-component==0.13.269 pytapo==3.4.30 onvif-zeep-async PyTurboJPEG ha-ffmpeg "pycares<5"
+        run: pip install pytest-homeassistant-custom-component==0.13.269 pytapo==3.4.46 onvif-zeep-async PyTurboJPEG ha-ffmpeg "pycares<5"
 
       - name: Run tests
         run: pytest

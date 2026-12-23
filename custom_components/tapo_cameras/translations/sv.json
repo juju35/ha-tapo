@@ -62,7 +62,10 @@
           "detection_hold": "Hålltid för detekteringar (s)",
           "motion_timeout": "Säkerhetstidsgräns för detekteringar (s)",
           "rtsp_transport": "RTSP-transport",
-          "extra_ffmpeg_arguments": "Extra FFmpeg-argument för stillbilder"
+          "extra_ffmpeg_arguments": "Extra FFmpeg-argument för stillbilder",
+          "sync_recordings": "Behåll en kopia av inspelningarna",
+          "recordings_days": "Dagar som inspelningar sparas",
+          "recordings_folder": "Mapp för inspelningarna"
         },
         "data_description": {
           "scan_interval": "Hur ofta inställningarna läses. Detekteringar skickas av kameran oavsett detta intervall.",
@@ -70,9 +73,15 @@
           "detection_hold": "En detektering förblir aktiv så länge efter att kameran avslutat den, så att den inte slås av och på med några sekunders mellanrum medan något rör sig. 0 för att följa kameran.",
           "motion_timeout": "En detektering utan nyheter så länge stängs av. 0 för att låta den vara aktiv tills kameran avslutar den.",
           "rtsp_transport": "TCP är mest pålitligt.",
-          "extra_ffmpeg_arguments": "Läggs till i FFmpeg-kommandot som tar stillbilder."
+          "extra_ffmpeg_arguments": "Läggs till i FFmpeg-kommandot som tar stillbilder.",
+          "sync_recordings": "Kopierar löpande varje inspelning på SD-kortet till Home Assistant. Av: en inspelning kopieras när den spelas upp.",
+          "recordings_days": "Äldre kopior raderas; SD-kortet rörs aldrig.",
+          "recordings_folder": "Absolut sökväg. Tomt: en egen mapp bland Home Assistants media."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant kan inte skriva till mappen: använd en mediemapp eller tillåt den i konfigurationen."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Kameran {host} avvisade ändringen: {error}"
+    },
+    "recording_not_found": {
+      "message": "Inspelningen hittades inte."
+    },
+    "recordings_failed": {
+      "message": "Inspelningarna från {name} kunde inte läsas: {error}"
     }
   },
   "services": {

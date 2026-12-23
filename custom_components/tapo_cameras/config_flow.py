@@ -23,11 +23,15 @@ from .const import (
     CONF_EXTRA_FFMPEG_ARGS,
     CONF_MOTION_TIMEOUT,
     CONF_ONVIF_EVENTS,
+    CONF_RECORDINGS_DAYS,
+    CONF_RECORDINGS_FOLDER,
     CONF_RTSP_TRANSPORT,
+    CONF_SYNC_RECORDINGS,
     CONTROL_USER,
     DEFAULT_CONTROL_PORT,
     DEFAULT_DETECTION_HOLD,
     DEFAULT_MOTION_TIMEOUT,
+    DEFAULT_RECORDINGS_DAYS,
     DEFAULT_RTSP_TRANSPORT,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -36,6 +40,7 @@ from .const import (
     RTSP_TRANSPORTS,
 )
 from .model import dig
+from .recordings import folder_allowed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -179,9 +184,14 @@ class TapoConfigFlow(ConfigFlow, domain=DOMAIN):
 
 class TapoOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        options = self.config_entry.options
+            folder = user_input.get(CONF_RECORDINGS_FOLDER, "").strip()
+            if not folder or folder_allowed(self.hass, folder):
+                user_input[CONF_RECORDINGS_FOLDER] = folder
+                return self.async_create_entry(data=user_input)
+            errors[CONF_RECORDINGS_FOLDER] = "folder_not_allowed"
+        options = {**self.config_entry.options, **(user_input or {})}
         schema = vol.Schema(
             {
                 vol.Required(
@@ -203,6 +213,14 @@ class TapoOptionsFlow(OptionsFlowWithReload):
                     CONF_EXTRA_FFMPEG_ARGS,
                     description={"suggested_value": options.get(CONF_EXTRA_FFMPEG_ARGS, "")},
                 ): str,
+                vol.Required(CONF_SYNC_RECORDINGS, default=options.get(CONF_SYNC_RECORDINGS, False)): bool,
+                vol.Required(
+                    CONF_RECORDINGS_DAYS, default=options.get(CONF_RECORDINGS_DAYS, DEFAULT_RECORDINGS_DAYS)
+                ): vol.All(vol.Coerce(int), vol.Range(min=1, max=365)),
+                vol.Optional(
+                    CONF_RECORDINGS_FOLDER,
+                    description={"suggested_value": options.get(CONF_RECORDINGS_FOLDER, "")},
+                ): str,
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

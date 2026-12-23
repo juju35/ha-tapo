@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
@@ -14,6 +14,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from pytapo import Tapo
 
 from . import TapoConfigEntry
+from .alarm import ALARM, ALARM_MODES, ALARM_VOLUMES, alarm_mode, raw_mode, set_alarm
 from .const import STREAM_PATHS
 from .entity import TapoDescribedEntity, TapoDescriptionMixin, TapoEntity
 from .model import SENSITIVITY_OPTIONS, SENSITIVITY_PERCENT, TapoData, is_on, on_off, sensitivity_level
@@ -158,6 +159,9 @@ class TapoModeDescription(SelectEntityDescription, TapoDescriptionMixin):
 
     setter: Callable[[Tapo, str], Any]
     options_fn: Callable[[TapoData], list[str]] | None = None
+    # Raw value → option, and option → raw value written into the state after a change.
+    to_option: Callable[[Any], str | None] = field(default=str)
+    to_raw: Callable[[str], Any] = field(default=str)
 
 
 MODES: tuple[TapoModeDescription, ...] = (
@@ -190,6 +194,26 @@ MODES: tuple[TapoModeDescription, ...] = (
         path=("image", "common", "light_freq_mode"),
         options=["auto", "50", "60"],
         setter=lambda tapo, mode: tapo.setLightFrequencyMode(mode),
+    ),
+    TapoModeDescription(
+        key="alarm_mode",
+        translation_key="alarm_mode",
+        entity_category=EntityCategory.CONFIG,
+        method=ALARM[0],
+        path=(*ALARM[1:], "alarm_mode"),
+        options=ALARM_MODES,
+        to_option=alarm_mode,
+        to_raw=raw_mode,
+        setter=lambda tapo, mode: set_alarm(tapo, alarm_mode=raw_mode(mode)),
+    ),
+    TapoModeDescription(
+        key="alarm_volume",
+        translation_key="alarm_volume",
+        entity_category=EntityCategory.CONFIG,
+        method=ALARM[0],
+        path=(*ALARM[1:], "alarm_volume"),
+        options=ALARM_VOLUMES,
+        setter=lambda tapo, volume: set_alarm(tapo, alarm_volume=volume),
     ),
 )
 
@@ -237,13 +261,13 @@ class TapoModeSelect(TapoDescribedEntity, SelectEntity):
     @property
     def current_option(self) -> str | None:
         value = self.entity_description.raw_value(self.data)
-        return None if value is None else str(value)
+        return None if value is None else self.entity_description.to_option(value)
 
     async def async_select_option(self, option: str) -> None:
         description = self.entity_description
         await self.coordinator.async_command(
             lambda tapo: description.setter(tapo, option),
-            apply=lambda data: data.set(description.method, description.path, option),
+            apply=lambda data: data.set(description.method, description.path, description.to_raw(option)),
         )
 
 

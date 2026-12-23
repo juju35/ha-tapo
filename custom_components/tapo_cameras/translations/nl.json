@@ -62,7 +62,10 @@
           "detection_hold": "Vasthoudtijd van detecties (s)",
           "motion_timeout": "Veiligheidstime-out van detecties (s)",
           "rtsp_transport": "RTSP-transport",
-          "extra_ffmpeg_arguments": "Extra FFmpeg-argumenten voor snapshots"
+          "extra_ffmpeg_arguments": "Extra FFmpeg-argumenten voor snapshots",
+          "sync_recordings": "Kopie van de opnamen bewaren",
+          "recordings_days": "Dagen dat opnamen worden bewaard",
+          "recordings_folder": "Map van de opnamen"
         },
         "data_description": {
           "scan_interval": "Hoe vaak de instellingen worden gelezen. Detecties worden door de camera verstuurd, ongeacht dit interval.",
@@ -70,9 +73,15 @@
           "detection_hold": "Een detectie blijft zo lang aan nadat de camera ze beëindigt, zodat ze niet om de paar seconden uit en weer aan gaat zolang er iets beweegt. 0 om de camera te volgen.",
           "motion_timeout": "Een detectie zonder nieuws gedurende deze tijd wordt uitgezet. 0 om hem actief te laten tot de camera hem beëindigt.",
           "rtsp_transport": "TCP is het betrouwbaarst.",
-          "extra_ffmpeg_arguments": "Toegevoegd aan de FFmpeg-opdracht die snapshots maakt."
+          "extra_ffmpeg_arguments": "Toegevoegd aan de FFmpeg-opdracht die snapshots maakt.",
+          "sync_recordings": "Kopieert elke opname van de SD-kaart meteen naar Home Assistant. Uit: een opname wordt gekopieerd wanneer u ze afspeelt.",
+          "recordings_days": "Oudere kopieën worden verwijderd; de SD-kaart blijft ongemoeid.",
+          "recordings_folder": "Absoluut pad. Leeg: een eigen map in de media van Home Assistant."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant kan niet naar deze map schrijven: gebruik een mediamap of sta ze toe in de configuratie."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "De camera {host} heeft de wijziging geweigerd: {error}"
+    },
+    "recording_not_found": {
+      "message": "Deze opname is niet gevonden."
+    },
+    "recordings_failed": {
+      "message": "De opnamen van {name} konden niet worden gelezen: {error}"
     }
   },
   "services": {

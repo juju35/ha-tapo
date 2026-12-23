@@ -62,7 +62,10 @@
           "detection_hold": "Doba podržení detekcí (s)",
           "motion_timeout": "Bezpečnostní časový limit detekcí (s)",
           "rtsp_transport": "Přenos RTSP",
-          "extra_ffmpeg_arguments": "Další argumenty FFmpeg pro snímky"
+          "extra_ffmpeg_arguments": "Další argumenty FFmpeg pro snímky",
+          "sync_recordings": "Uchovávat kopii záznamů",
+          "recordings_days": "Počet dní uchování záznamů",
+          "recordings_folder": "Složka záznamů"
         },
         "data_description": {
           "scan_interval": "Jak často se čtou nastavení. Detekce posílá kamera bez ohledu na tento interval.",
@@ -70,9 +73,15 @@
           "detection_hold": "Detekce zůstane aktivní tuto dobu poté, co ji kamera ukončí, aby se nevypínala a nezapínala každých pár sekund, dokud se něco hýbe. 0 pro sledování kamery.",
           "motion_timeout": "Detekce bez nových zpráv po tuto dobu se vypne. 0 = ponechat aktivní, dokud ji kamera neukončí.",
           "rtsp_transport": "TCP je nejspolehlivější.",
-          "extra_ffmpeg_arguments": "Přidají se k příkazu FFmpeg, který pořizuje snímky."
+          "extra_ffmpeg_arguments": "Přidají se k příkazu FFmpeg, který pořizuje snímky.",
+          "sync_recordings": "Průběžně kopíruje každý záznam z SD karty do Home Assistantu. Vypnuto: záznam se zkopíruje při přehrávání.",
+          "recordings_days": "Starší kopie se mažou; SD karta zůstává nedotčená.",
+          "recordings_folder": "Absolutní cesta. Prázdné: vlastní složka v médiích Home Assistantu."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant nemůže do této složky zapisovat: použijte složku médií nebo ji povolte v konfiguraci."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Kamera {host} odmítla změnu: {error}"
+    },
+    "recording_not_found": {
+      "message": "Tento záznam nebyl nalezen."
+    },
+    "recordings_failed": {
+      "message": "Záznamy kamery {name} nelze přečíst: {error}"
     }
   },
   "services": {

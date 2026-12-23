@@ -62,7 +62,10 @@
           "detection_hold": "Vreme zadržavanja detekcija (s)",
           "motion_timeout": "Sigurnosno vreme isteka detekcija (s)",
           "rtsp_transport": "RTSP transport",
-          "extra_ffmpeg_arguments": "Dodatni FFmpeg argumenti za snimke"
+          "extra_ffmpeg_arguments": "Dodatni FFmpeg argumenti za snimke",
+          "sync_recordings": "Čuvaj kopiju snimaka",
+          "recordings_days": "Broj dana čuvanja snimaka",
+          "recordings_folder": "Fascikla snimaka"
         },
         "data_description": {
           "scan_interval": "Koliko često se čitaju podešavanja. Detekcije šalje kamera, bez obzira na ovaj interval.",
@@ -70,9 +73,15 @@
           "detection_hold": "Detekcija ostaje aktivna toliko vremena nakon što je kamera završi, da se ne bi gasila i palila na svakih nekoliko sekundi dok se nešto kreće. 0 za praćenje kamere.",
           "motion_timeout": "Detekcija bez novosti ovoliko vremena se isključuje. 0 da ostane aktivna dok je kamera ne završi.",
           "rtsp_transport": "TCP je najpouzdaniji.",
-          "extra_ffmpeg_arguments": "Dodaju se FFmpeg komandi koja pravi snimke."
+          "extra_ffmpeg_arguments": "Dodaju se FFmpeg komandi koja pravi snimke.",
+          "sync_recordings": "Kopira svaki snimak sa SD kartice čim nastane. Isključeno: snimak se kopira kada se pusti.",
+          "recordings_days": "Starije kopije se brišu; SD kartica se nikada ne menja.",
+          "recordings_folder": "Apsolutna putanja. Prazno: posebna fascikla među medijima."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Upis u ovu fasciklu nije moguć: koristite fasciklu medija ili je dozvolite u konfiguraciji."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Kamera {host} je odbila izmenu: {error}"
+    },
+    "recording_not_found": {
+      "message": "Ovaj snimak nije pronađen."
+    },
+    "recordings_failed": {
+      "message": "Snimci kamere {name} nisu mogli da se pročitaju: {error}"
     }
   },
   "services": {

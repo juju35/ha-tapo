@@ -36,12 +36,13 @@ Home Assistant integration for TP-Link Tapo cameras, fully local: live stream, p
 - **Changes shown at once**, then confirmed by a refresh 2 s later; several changes in a row (sliders, moves) end in one refresh
 - **No login storms**: after a failed login the integration waits (10 s, 30 s… up to 5 min) instead of hitting a camera that locks itself after too many attempts; a wrong password opens the **re-authentication** flow
 - **Entities follow what the camera answers**: an unsupported setting gets no entity
-- Switches: privacy mode, face cover detection (baby cameras), status LED, notifications, rich notifications, audio recording, microphone mute, noise cancelling, lens distortion correction, flip, auto track, smart track per target, privacy zones, recording to SD card, loop recording, line crossing detection, scheduled reboot, automatic firmware upgrade, diagnose mode, and which detections trigger the alarm (disabled by default)
-- Selects: motion, person, vehicle, pet, package, baby crying, barking, meowing, glass break, tamper, baby sleep, baby leave, safe fence and caregiver detection (off / low / normal / high), night vision, day/night mode, light frequency, presets, stream quality
-- Numbers: speaker and microphone volume, motion sensitivity, spotlight intensity, step of the move buttons
-- Buttons: reboot, move up / down / left / right, calibrate, format SD card (disabled by default)
+- **Recordings of the SD card** in Home Assistant's media browser, by camera and by day, played without the Tapo app: a recording is copied from the camera when it is played (about ten times faster than it was filmed), or, with **Keep a copy of the recordings**, every one as it comes, in a folder per day kept for the number of days you choose. [Camera](https://github.com/juju35/ha-camera) shows them on a timeline, with nothing to configure
+- Switches: privacy mode, face cover detection (baby cameras), status LED, notifications, rich notifications, audio recording, microphone mute, noise cancelling, lens distortion correction, flip, auto track, smart track per target, privacy zones, recording to SD card, loop recording, line crossing detection, scheduled reboot, automatic firmware upgrade, automatic alarm, media encryption, HDR, floodlight on detection, PIR detection, diagnose mode, and which detections trigger the alarm (disabled by default)
+- Selects: motion, person, vehicle, pet, package, baby crying, barking, meowing, glass break, tamper, baby sleep, baby leave, safe fence and caregiver detection (off / low / normal / high), night vision, day/night mode, light frequency, alarm mode (sound, light, both) and volume, presets, stream quality
+- Numbers: speaker and microphone volume, motion sensitivity, spotlight intensity and duration, floodlight intensity, alarm duration, step of the move buttons
+- Buttons: reboot, move up / down / left / right, patrol horizontally / vertically and stop, calibrate, format SD card (disabled by default)
 - Siren (the camera's alarm), spotlight and floodlight lights (only on cameras that have one), night light with brightness on baby cameras (C840), firmware update entity
-- Sensors: Wi-Fi signal, SD card status, free space and size; Wi-Fi network, connection type and IP address (disabled by default)
+- Sensors: battery (cameras on battery), Wi-Fi signal, SD card status, free space and size; Wi-Fi network, connection type and IP address (disabled by default)
 - Actions to pan/tilt by an angle and to go to, save or delete a preset
 - **DHCP discovery**, and a camera that changes address is followed by its MAC address
 - **Reconfigure** (address, accounts) without removing the camera
@@ -60,7 +61,7 @@ Tapo cameras shown by [Camera](https://github.com/juju35/ha-camera): live stream
 
 - Home Assistant 2025.8 or newer
 - In the Tapo app: **Third-Party Compatibility** turned on (under **Me**), and a **camera account** created in the camera's **Advanced Settings → Camera Account**
-- From Home Assistant, the camera must be reachable on ports **443** (settings), **554** (RTSP stream) and **2020** (ONVIF events). These are local ports: never forward them on your router
+- From Home Assistant, the camera must be reachable on ports **443** (settings), **554** (RTSP stream), **2020** (ONVIF events) and **8800** (recordings). These are local ports: never forward them on your router
 - Use only one integration per camera: the camera accepts few simultaneous connections
 
 <!-- ha-marketplace:exclude-start -->
@@ -107,6 +108,15 @@ Copy `custom_components/tapo_cameras/` to `/config/custom_components/tapo_camera
 | Detection safety timeout | 60 s | A detection without news for this long is switched off; 0 to wait for the camera |
 | RTSP transport | TCP | TCP, UDP, UDP multicast or HTTP |
 | Extra FFmpeg arguments | — | Added to the FFmpeg command that takes snapshots |
+| Keep a copy of the recordings | off | Copies every recording of the SD card to Home Assistant as it comes (looked for every 5 minutes). Off: a recording is copied when it is played |
+| Days of recordings kept | 7 | Older copies are deleted; the SD card is never touched |
+| Folder of the recordings | — | Absolute path, in a media folder or in `allowlist_external_dirs`. Empty: `tapo_cameras` in Home Assistant's media folder |
+
+### Recordings
+
+**Media → Tapo Cameras** lists the cameras with an SD card, their days and their recordings, on Home Assistant's clock. The camera sends one recording at a time: the first play waits for the copy, a few seconds for a one-minute recording. Without the copy option, the recordings played stay in a temporary folder, up to 500 MB, the ones used least recently dropped first.
+
+The copies are plain files, `<folder>/<camera>/2026-12-23/10-15-00_10-16-02.mp4`: a minute of HD video takes about 10 to 20 MB, so mind the disk space with continuous recording. A recording in progress shows about a minute after it ends.
 
 ## Entities
 
@@ -164,6 +174,7 @@ data:
 
 - Settings: the camera's local API on port 443, signed in as `admin` with the Tapo account password (the camera's own rule), through the `pytapo` library. Every refresh is one batched request (unused requests left out, slow and unsupported ones every 10 minutes); every call goes through one queue per camera, run in the executor; a request that timed out is not retried at once, as it may still be running
 - Stream: RTSP on port 554 with the camera account (`stream1` = HD, `stream2` = SD). Snapshots are taken from the running stream when there is one, so they don't use one of the camera's two stream slots
+- Recordings: listed through the local API, then copied over port 8800 with the Tapo account password, one at a time per camera, and turned into MP4 with FFmpeg without re-encoding the video
 - Detections: ONVIF pull point on port 2020 with the camera account, pulled every 20 s at most (the camera answers as soon as something happens), subscription renewed before it expires
 
 ## Development

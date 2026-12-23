@@ -62,7 +62,10 @@
           "detection_hold": "Haltezeit der Erkennungen (s)",
           "motion_timeout": "Sicherheitszeitlimit der Erkennungen (s)",
           "rtsp_transport": "RTSP-Transport",
-          "extra_ffmpeg_arguments": "Zusätzliche FFmpeg-Argumente für Schnappschüsse"
+          "extra_ffmpeg_arguments": "Zusätzliche FFmpeg-Argumente für Schnappschüsse",
+          "sync_recordings": "Kopie der Aufnahmen behalten",
+          "recordings_days": "Aufbewahrte Tage",
+          "recordings_folder": "Ordner der Aufnahmen"
         },
         "data_description": {
           "scan_interval": "Wie oft die Einstellungen gelesen werden. Erkennungen sendet die Kamera unabhängig von diesem Intervall.",
@@ -70,9 +73,15 @@
           "detection_hold": "Eine Erkennung bleibt so lange aktiv, nachdem die Kamera sie beendet hat, damit sie sich bei Bewegung nicht alle paar Sekunden aus- und wieder einschaltet. 0, um der Kamera zu folgen.",
           "motion_timeout": "Eine Erkennung ohne Neuigkeiten seit dieser Zeit wird ausgeschaltet. 0, um sie aktiv zu lassen, bis die Kamera sie beendet.",
           "rtsp_transport": "TCP ist am zuverlässigsten.",
-          "extra_ffmpeg_arguments": "Werden an den FFmpeg-Befehl für Schnappschüsse angehängt."
+          "extra_ffmpeg_arguments": "Werden an den FFmpeg-Befehl für Schnappschüsse angehängt.",
+          "sync_recordings": "Kopiert jede Aufnahme der SD-Karte fortlaufend zu Home Assistant. Aus: Eine Aufnahme wird beim Abspielen kopiert.",
+          "recordings_days": "Ältere Kopien werden gelöscht; die SD-Karte bleibt unberührt.",
+          "recordings_folder": "Absoluter Pfad. Leer: ein eigener Ordner in den Medien von Home Assistant."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant kann nicht in diesen Ordner schreiben: Nutzen Sie einen Medienordner oder erlauben Sie ihn in der Konfiguration."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Die Kamera {host} hat die Änderung abgelehnt: {error}"
+    },
+    "recording_not_found": {
+      "message": "Diese Aufnahme wurde nicht gefunden."
+    },
+    "recordings_failed": {
+      "message": "Die Aufnahmen von {name} konnten nicht gelesen werden: {error}"
     }
   },
   "services": {

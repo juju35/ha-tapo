@@ -62,7 +62,10 @@
           "detection_hold": "Čas zadrževanja zaznav (s)",
           "motion_timeout": "Varnostna časovna omejitev zaznav (s)",
           "rtsp_transport": "Prenos RTSP",
-          "extra_ffmpeg_arguments": "Dodatni argumenti FFmpeg za posnetke"
+          "extra_ffmpeg_arguments": "Dodatni argumenti FFmpeg za posnetke",
+          "sync_recordings": "Ohrani kopijo posnetkov",
+          "recordings_days": "Število dni hrambe posnetkov",
+          "recordings_folder": "Mapa posnetkov"
         },
         "data_description": {
           "scan_interval": "Kako pogosto se berejo nastavitve. Zaznave pošilja kamera ne glede na ta interval.",
@@ -70,9 +73,15 @@
           "detection_hold": "Zaznava ostane aktivna toliko časa po tem, ko jo kamera konča, da se ne izklaplja in vklaplja vsakih nekaj sekund, medtem ko se nekaj premika. 0 za sledenje kameri.",
           "motion_timeout": "Zaznava brez novic tako dolgo se izklopi. 0, da ostane aktivna, dokler je kamera ne konča.",
           "rtsp_transport": "TCP je najbolj zanesljiv.",
-          "extra_ffmpeg_arguments": "Dodani ukazu FFmpeg, ki zajema posnetke."
+          "extra_ffmpeg_arguments": "Dodani ukazu FFmpeg, ki zajema posnetke.",
+          "sync_recordings": "Sproti kopira vsak posnetek s kartice SD v Home Assistant. Izklopljeno: posnetek se kopira ob predvajanju.",
+          "recordings_days": "Starejše kopije se izbrišejo; kartica SD ostane nedotaknjena.",
+          "recordings_folder": "Absolutna pot. Prazno: lastna mapa med mediji Home Assistanta."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant ne more pisati v to mapo: uporabite medijsko mapo ali jo dovolite v konfiguraciji."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Kamera {host} je zavrnila spremembo: {error}"
+    },
+    "recording_not_found": {
+      "message": "Tega posnetka ni mogoče najti."
+    },
+    "recordings_failed": {
+      "message": "Posnetkov kamere {name} ni bilo mogoče prebrati: {error}"
     }
   },
   "services": {

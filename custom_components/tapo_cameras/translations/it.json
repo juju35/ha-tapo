@@ -62,7 +62,10 @@
           "detection_hold": "Tempo di mantenimento dei rilevamenti (s)",
           "motion_timeout": "Timeout di sicurezza dei rilevamenti (s)",
           "rtsp_transport": "Trasporto RTSP",
-          "extra_ffmpeg_arguments": "Argomenti FFmpeg aggiuntivi per le istantanee"
+          "extra_ffmpeg_arguments": "Argomenti FFmpeg aggiuntivi per le istantanee",
+          "sync_recordings": "Conserva una copia delle registrazioni",
+          "recordings_days": "Giorni di registrazioni conservati",
+          "recordings_folder": "Cartella delle registrazioni"
         },
         "data_description": {
           "scan_interval": "Ogni quanto vengono lette le impostazioni. I rilevamenti sono inviati dalla telecamera, indipendentemente da questo intervallo.",
@@ -70,9 +73,15 @@
           "detection_hold": "Un rilevamento resta attivo per questo tempo dopo che la telecamera lo ha terminato, così non si spegne e riaccende ogni pochi secondi mentre qualcosa si muove. 0 per seguire la telecamera.",
           "motion_timeout": "Un rilevamento senza novità da questo tempo viene disattivato. 0 per lasciarlo attivo finché la telecamera non lo termina.",
           "rtsp_transport": "TCP è il più affidabile.",
-          "extra_ffmpeg_arguments": "Aggiunti al comando FFmpeg che scatta le istantanee."
+          "extra_ffmpeg_arguments": "Aggiunti al comando FFmpeg che scatta le istantanee.",
+          "sync_recordings": "Copia ogni registrazione della scheda SD in Home Assistant man mano che arriva. Disattivato: una registrazione viene copiata quando la si riproduce.",
+          "recordings_days": "Le copie più vecchie vengono eliminate; la scheda SD non viene mai toccata.",
+          "recordings_folder": "Percorso assoluto. Vuoto: una cartella dedicata nei contenuti multimediali di Home Assistant."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant non può scrivere in questa cartella: usa una cartella multimediale o autorizzala nella configurazione."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "La telecamera {host} ha rifiutato la modifica: {error}"
+    },
+    "recording_not_found": {
+      "message": "Registrazione non trovata."
+    },
+    "recordings_failed": {
+      "message": "Impossibile leggere le registrazioni di {name}: {error}"
     }
   },
   "services": {

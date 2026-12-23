@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "tapo_cameras"
-VERSION: Final = "1.5.0"
+VERSION: Final = "1.6.0"
 
 CONF_CLOUD_PASSWORD: Final = "cloud_password"
 CONF_CONTROL_PORT: Final = "control_port"
@@ -15,6 +15,20 @@ CONF_MOTION_TIMEOUT: Final = "motion_timeout"
 CONF_DETECTION_HOLD: Final = "detection_hold"
 CONF_ONVIF_EVENTS: Final = "onvif_events"
 CONF_EXTRA_FFMPEG_ARGS: Final = "extra_ffmpeg_arguments"
+CONF_SYNC_RECORDINGS: Final = "sync_recordings"
+CONF_RECORDINGS_DAYS: Final = "recordings_days"
+CONF_RECORDINGS_FOLDER: Final = "recordings_folder"
+
+# Recordings of the SD card: days a copy is kept, seconds between two looks for new ones, copies given up after.
+DEFAULT_RECORDINGS_DAYS: Final = 7
+RECORDINGS_SYNC_INTERVAL: Final = 300
+RECORDINGS_SYNC_TRIES: Final = 3
+# Bytes of the recordings kept after being played, seconds a list of the camera is served again.
+RECORDINGS_CACHE_LIMIT: Final = 500_000_000
+RECORDINGS_LIST_CACHE: Final = 30.0
+# Seconds after its end from which a recording can be read, and the longest one believed.
+RECORDING_SETTLE: Final = 65
+RECORDING_MAX_LENGTH: Final = 86_400
 
 DEFAULT_CONTROL_PORT: Final = 443
 DEFAULT_ONVIF_PORT: Final = 2020
@@ -62,15 +76,12 @@ UNUSED_METHODS: Final = frozenset(
         "getDualCamCapability",
         "getDualCamLinkage",
         "getFloodlightCapability",
-        "getFloodlightConfig",
         "getHubStorage",
         "getLightFrequencyCapability",
         "getLightTypeList",
         "getLinkageTargetCapability",
-        "getMediaEncrypt",
         "getPatrolSchedule",
         "getPirDetCapability",
-        "getPirDetConfig",
         "getPirSensitivity",
         "getPowerMode",
         "getQuickRespList",
@@ -78,7 +89,6 @@ UNUSED_METHODS: Final = frozenset(
         "getSirenTypeList",
         "getTimezone",
         "getVideoCapability",
-        "getVideoQualities",
         "getWakeUpConfig",
         "readLinkageTargetSetting",
     }
@@ -104,6 +114,10 @@ SLOW_METHODS: Final = frozenset(
         "getDiagnoseMode",
         "getCircularRecordingConfig",
         "getMusicList",
+        "getMediaEncrypt",
+        "getVideoQualities",
+        "getFloodlightConfig",
+        "getPirDetConfig",
     }
 )
 # Requests the library's batched read does not know, asked in a second batch (baby camera features).

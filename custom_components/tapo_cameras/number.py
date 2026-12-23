@@ -7,12 +7,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberEntityDescription, NumberMode, RestoreNumber
-from homeassistant.const import PERCENTAGE, EntityCategory
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from pytapo import Tapo
 
 from . import TapoConfigEntry
+from .alarm import ALARM, set_alarm
 from .const import DEFAULT_MOVE_ANGLE
 from .entity import TapoDescribedEntity, TapoDescriptionMixin, TapoEntity
 from .model import TapoData
@@ -88,6 +89,47 @@ NUMBERS: tuple[TapoNumberDescription, ...] = (
             data.get("getWhitelampCapability", "image_capability", "white_lamp", "wtl_intensity_range")
         ),
         setter=lambda tapo, value: tapo.setWhitelampConfig(intensityLevel=value),
+    ),
+    TapoNumberDescription(
+        key="spotlight_duration",
+        translation_key="spotlight_duration",
+        entity_category=EntityCategory.CONFIG,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        native_min_value=5,
+        native_max_value=900,
+        native_step=5,
+        mode=NumberMode.BOX,
+        method="getWhitelampConfig",
+        path=("image", "switch", "wtl_force_time"),
+        supported_fn=lambda data: (
+            data.has("getWhitelampConfig", "image", "switch", "wtl_force_time")
+            and str(data.get("getWhitelampCapability", "image_capability", "white_lamp", "wtl_intensity_range")) != "0"
+        ),
+        setter=lambda tapo, value: tapo.setWhitelampConfig(forceTime=value),
+    ),
+    TapoNumberDescription(
+        key="floodlight_intensity",
+        translation_key="floodlight_intensity",
+        entity_category=EntityCategory.CONFIG,
+        native_min_value=1,
+        native_max_value=100,
+        native_step=1,
+        method="getFloodlightConfig",
+        path=("floodlight", "config", "intensity_level"),
+        setter=lambda tapo, value: tapo.setFloodlightConfig(intensityLevel=value),
+    ),
+    TapoNumberDescription(
+        key="alarm_duration",
+        translation_key="alarm_duration",
+        entity_category=EntityCategory.CONFIG,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        native_min_value=0,
+        native_max_value=300,
+        native_step=1,
+        mode=NumberMode.BOX,
+        method=ALARM[0],
+        path=(*ALARM[1:], "alarm_duration"),
+        setter=lambda tapo, value: set_alarm(tapo, alarm_duration=str(value)),
     ),
 )
 

@@ -62,7 +62,10 @@
           "detection_hold": "Durata de menținere a detecțiilor (s)",
           "motion_timeout": "Timp de siguranță al detecțiilor (s)",
           "rtsp_transport": "Transport RTSP",
-          "extra_ffmpeg_arguments": "Argumente FFmpeg suplimentare pentru capturi"
+          "extra_ffmpeg_arguments": "Argumente FFmpeg suplimentare pentru capturi",
+          "sync_recordings": "Păstrează o copie a înregistrărilor",
+          "recordings_days": "Zile de înregistrări păstrate",
+          "recordings_folder": "Dosarul înregistrărilor"
         },
         "data_description": {
           "scan_interval": "Cât de des sunt citite setările. Detecțiile sunt trimise de cameră, indiferent de acest interval.",
@@ -70,9 +73,15 @@
           "detection_hold": "O detecție rămâne activă atât timp după ce camera o încheie, ca să nu se oprească și să pornească la câteva secunde cât timp ceva se mișcă. 0 pentru a urma camera.",
           "motion_timeout": "O detecție fără noutăți atâta timp este oprită. 0 pentru a o lăsa activă până când camera o încheie.",
           "rtsp_transport": "TCP este cel mai fiabil.",
-          "extra_ffmpeg_arguments": "Adăugate la comanda FFmpeg care face capturile."
+          "extra_ffmpeg_arguments": "Adăugate la comanda FFmpeg care face capturile.",
+          "sync_recordings": "Copiază fiecare înregistrare de pe cardul SD în Home Assistant pe măsură ce apare. Dezactivat: o înregistrare este copiată când este redată.",
+          "recordings_days": "Copiile mai vechi sunt șterse; cardul SD nu este niciodată modificat.",
+          "recordings_folder": "Cale absolută. Gol: un dosar propriu în fișierele media Home Assistant."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant nu poate scrie în acest dosar: folosiți un dosar media sau permiteți-l în configurație."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "Camera {host} a refuzat modificarea: {error}"
+    },
+    "recording_not_found": {
+      "message": "Această înregistrare nu a fost găsită."
+    },
+    "recordings_failed": {
+      "message": "Înregistrările camerei {name} nu au putut fi citite: {error}"
     }
   },
   "services": {

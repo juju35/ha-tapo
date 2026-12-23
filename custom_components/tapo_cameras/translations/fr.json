@@ -62,7 +62,10 @@
           "detection_hold": "Durée de maintien des détections (s)",
           "motion_timeout": "Délai de sécurité des détections (s)",
           "rtsp_transport": "Transport RTSP",
-          "extra_ffmpeg_arguments": "Arguments FFmpeg supplémentaires pour les captures"
+          "extra_ffmpeg_arguments": "Arguments FFmpeg supplémentaires pour les captures",
+          "sync_recordings": "Garder une copie des enregistrements",
+          "recordings_days": "Jours d'enregistrements gardés",
+          "recordings_folder": "Dossier des enregistrements"
         },
         "data_description": {
           "scan_interval": "Fréquence de lecture des réglages. Les détections sont envoyées par la caméra, quel que soit cet intervalle.",
@@ -70,9 +73,15 @@
           "detection_hold": "Une détection reste active ce temps après que la caméra y a mis fin, pour qu'elle ne se coupe et ne se rallume pas toutes les quelques secondes tant que quelque chose bouge. 0 pour suivre la caméra.",
           "motion_timeout": "Une détection sans nouvelle depuis ce délai est désactivée. 0 pour la laisser active jusqu'à ce que la caméra y mette fin.",
           "rtsp_transport": "TCP est le plus fiable.",
-          "extra_ffmpeg_arguments": "Ajoutés à la commande FFmpeg qui prend les captures."
+          "extra_ffmpeg_arguments": "Ajoutés à la commande FFmpeg qui prend les captures.",
+          "sync_recordings": "Copie chaque enregistrement de la carte SD dans Home Assistant au fur et à mesure. Désactivé : un enregistrement est copié quand on le lit.",
+          "recordings_days": "Les copies plus anciennes sont supprimées ; la carte SD n'est jamais touchée.",
+          "recordings_folder": "Chemin absolu. Vide : un dossier dédié dans les médias de Home Assistant."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant ne peut pas écrire dans ce dossier : utilisez un dossier de médias, ou autorisez-le dans la configuration."
     }
   },
   "selector": {
@@ -100,6 +109,12 @@
     },
     "command_failed": {
       "message": "La caméra {host} a refusé la modification : {error}"
+    },
+    "recording_not_found": {
+      "message": "Cet enregistrement est introuvable."
+    },
+    "recordings_failed": {
+      "message": "Les enregistrements de {name} n'ont pas pu être lus : {error}"
     }
   },
   "services": {

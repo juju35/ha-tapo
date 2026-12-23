@@ -14,6 +14,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from pytapo import Tapo
 
 from . import TapoConfigEntry
+from .alarm import ALARM, set_alarm
 from .const import DOMAIN, READ_ONLY_SMART_TRACK
 from .coordinator import TapoCoordinator
 from .entity import TapoDescribedEntity, TapoDescriptionMixin
@@ -170,6 +171,47 @@ SWITCHES: tuple[TapoSwitchDescription, ...] = (
         method="getFirmwareAutoUpgradeConfig",
         path=("auto_upgrade", "common", "enabled"),
         setter=lambda tapo, on: tapo.setFirmwareAutoUpgradeConfig(enabled=on),
+    ),
+    TapoSwitchDescription(
+        key="automatic_alarm",
+        translation_key="automatic_alarm",
+        entity_category=EntityCategory.CONFIG,
+        method=ALARM[0],
+        path=(*ALARM[1:], "enabled"),
+        setter=lambda tapo, on: set_alarm(tapo, enabled=on_off(on)),
+    ),
+    TapoSwitchDescription(
+        key="media_encryption",
+        translation_key="media_encryption",
+        entity_category=EntityCategory.CONFIG,
+        method="getMediaEncrypt",
+        path=("cet", "media_encrypt", "enabled"),
+        setter=lambda tapo, on: tapo.setMediaEncrypt(on),
+    ),
+    TapoSwitchDescription(
+        key="hdr",
+        translation_key="hdr",
+        entity_category=EntityCategory.CONFIG,
+        to_raw=lambda on: "1" if on else "0",
+        method="getVideoQualities",
+        path=("video", "main", "hdr"),
+        setter=lambda tapo, on: tapo.setHDR(on),
+    ),
+    TapoSwitchDescription(
+        key="floodlight_on_detection",
+        translation_key="floodlight_on_detection",
+        entity_category=EntityCategory.CONFIG,
+        method="getFloodlightConfig",
+        path=("floodlight", "config", "img_det_tri_enabled"),
+        setter=lambda tapo, on: tapo.setFloodlightConfig(imgDetTriEnabled=on_off(on)),
+    ),
+    TapoSwitchDescription(
+        key="pir_detection",
+        translation_key="pir_detection",
+        entity_category=EntityCategory.CONFIG,
+        method="getPirDetConfig",
+        path=("pir_detection", "pir_det", "enabled"),
+        setter=lambda tapo, on: tapo.setPirDetConfig(enabled=on),
     ),
     TapoSwitchDescription(
         key="diagnose_mode",

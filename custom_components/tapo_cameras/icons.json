@@ -65,6 +65,15 @@
       },
       "format_sd_card": {
         "default": "mdi:sd"
+      },
+      "patrol_horizontal": {
+        "default": "mdi:arrow-left-right"
+      },
+      "patrol_vertical": {
+        "default": "mdi:arrow-up-down"
+      },
+      "patrol_stop": {
+        "default": "mdi:stop"
       }
     },
     "light": {
@@ -97,6 +106,15 @@
       },
       "move_angle": {
         "default": "mdi:angle-acute"
+      },
+      "spotlight_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "floodlight_intensity": {
+        "default": "mdi:brightness-6"
+      },
+      "alarm_duration": {
+        "default": "mdi:timer-alert-outline"
       }
     },
     "select": {
@@ -156,6 +174,12 @@
       },
       "caregiver_detection": {
         "default": "mdi:human-female-boy"
+      },
+      "alarm_mode": {
+        "default": "mdi:alarm-light-outline"
+      },
+      "alarm_volume": {
+        "default": "mdi:volume-high"
       }
     },
     "sensor": {
@@ -261,6 +285,21 @@
       },
       "face_cover_detection": {
         "default": "mdi:emoticon-sick-outline"
+      },
+      "automatic_alarm": {
+        "default": "mdi:alarm-light-outline"
+      },
+      "media_encryption": {
+        "default": "mdi:lock-outline"
+      },
+      "hdr": {
+        "default": "mdi:hdr"
+      },
+      "floodlight_on_detection": {
+        "default": "mdi:light-flood-down"
+      },
+      "pir_detection": {
+        "default": "mdi:motion-sensor"
       }
     }
   },
