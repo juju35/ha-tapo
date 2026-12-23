@@ -10,8 +10,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 import re
 import shutil
+import stat
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -49,9 +51,13 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 URL = f"/api/{DOMAIN}/recordings/{{key}}/{{name}}"
-_FILE = re.compile(r"^(\d{1,12})-(\d{1,12})\.mp4$")
+_FILE = re.compile(r"^(\d{1,10})-(\d{1,10})\.mp4$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _COPY = re.compile(r"^\d{2}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$")
+
+
+class UnknownRecordingError(TapoError):
+    """The camera has no such recording."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +111,8 @@ class Recordings:
         if coordinator.child_id:
             self.title = str(coordinator.data.basic_info.get("device_alias") or coordinator.child_id)
         # Not in the configuration folder: played recordings have no place in the backups.
-        self._cache = Path(gettempdir()) / DOMAIN / slugify(coordinator.device_key)
+        self._temp = Path(gettempdir()) / DOMAIN
+        self._cache = self._temp / slugify(coordinator.device_key)
         self.synced = bool(entry.options.get(CONF_SYNC_RECORDINGS))
         self._days = int(entry.options.get(CONF_RECORDINGS_DAYS, DEFAULT_RECORDINGS_DAYS))
         folder = entry.options.get(CONF_RECORDINGS_FOLDER)
@@ -195,14 +202,25 @@ class Recordings:
         start, end = self.local(recording.start), self.local(recording.end)
         return self._folder / day / f"{start:%H-%M-%S}_{end:%H-%M-%S}.mp4"
 
+    async def _async_check(self, recording: Recording) -> None:
+        """Only what the camera lists is copied from it: a made-up one, hours long, would fill the disk."""
+        # The day before and the next one too: the camera may be in another time zone.
+        for days in (0, -1, 1):
+            day = f"{self.local(recording.start) + timedelta(days=days):%Y-%m-%d}"
+            if recording in await self.async_of_day(day):
+                return
+        raise UnknownRecordingError(recording.name)
+
     async def async_file(self, recording: Recording) -> Path:
         """The recording as an MP4 file, copied from the camera unless it already is here."""
+        await self._hass.async_add_executor_job(_keep_private, self._temp)
         cached = self._cache / f"{recording.name}.mp4"
         known = [cached]
         if self.synced:
             known.insert(0, self._copy_path(f"{self.local(recording.start):%Y-%m-%d}", recording))
         if (path := await self._hass.async_add_executor_job(_first_file, known)) is not None:
             return path
+        await self._async_check(recording)
         path = await self._async_copy(recording, cached)
         await self._hass.async_add_executor_job(_trim, self._cache, RECORDINGS_CACHE_LIMIT, path)
         return path
@@ -298,6 +316,15 @@ def _first_file(paths: list[Path]) -> Path | None:
     return None
 
 
+def _keep_private(folder: Path) -> None:
+    """A folder of Home Assistant's alone: the temporary folder is shared with the machine's other accounts."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    info = folder.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+        raise PermissionError(f"{folder} belongs to someone else")
+    folder.chmod(0o700)
+
+
 def _make_empty(folder: Path) -> None:
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -357,6 +384,8 @@ class RecordingView(HomeAssistantView):
             return web.Response(status=404)
         try:
             path = await recordings.async_file(recording)
+        except UnknownRecordingError:
+            return web.Response(status=404)
         except (TapoError, OSError) as err:
             _LOGGER.warning("A recording could not be read from the camera: %s", err)
             return web.Response(status=502)
