@@ -44,6 +44,16 @@ async def _call(hass: HomeAssistant, platform: str, service: str, key: str, devi
     await hass.services.async_call(platform, service, {"entity_id": target, **data}, blocking=True)
 
 
+def _device(hass: HomeAssistant, key: str) -> dr.DeviceEntry:
+    registry = dr.async_get(hass)
+    return next(
+        device
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id)
+        if (DOMAIN, key) in device.identifiers
+    )
+
+
 def _state(hass: HomeAssistant, platform: str, key: str, device: str = MAC) -> str:
     return hass.states.get(_id(hass, platform, key, device)).state
 
@@ -171,7 +181,7 @@ def no_account(hass: HomeAssistant) -> MockConfigEntry:
 
 async def test_chime(hass: HomeAssistant, chime: FakeCamera, no_account: MockConfigEntry) -> None:
     await _setup(hass, no_account)
-    device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, MAC)})
+    device = _device(hass, MAC)
     assert (device.name, device.model, device.sw_version) == ("Hall", "D100C", "1.1.0")
     chime.tapo.executeFunction.assert_not_called()
     assert _state(hass, "sensor", "signal_strength") == "-52"
@@ -294,10 +304,9 @@ async def test_hub(hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigE
     hub.tapo.setHubSirenConfig.assert_called_with(siren_type="Alarm 2")
 
     # Its camera is a device of its own, driven through the hub's session.
-    registry = dr.async_get(hass)
-    device = registry.async_get_device(identifiers={(DOMAIN, CHILD)})
+    device = _device(hass, CHILD)
     assert (device.name, device.model) == ("Garden", "C420")
-    assert device.via_device_id == registry.async_get_device(identifiers={(DOMAIN, MAC)}).id
+    assert device.via_device_id == _device(hass, MAC).id
     assert _state(hass, "sensor", "battery", CHILD) == "80"
     await _call(hass, "switch", "turn_on", "privacy_mode", CHILD)
     hub.child.setPrivacyMode.assert_called_once_with(True)
