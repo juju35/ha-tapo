@@ -140,5 +140,9 @@ class TapoSensor(TapoEntity, SensorEntity):
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data
-    async_add_entities(TapoSensor(coordinator, d) for d in SENSORS if d.value_fn(coordinator.data) is not None)
+    async_add_entities(
+        TapoSensor(coordinator, d)
+        for coordinator in entry.runtime_data.devices
+        for d in SENSORS
+        if d.value_fn(coordinator.data) is not None
+    )

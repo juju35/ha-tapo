@@ -15,7 +15,7 @@
         "data_description": {
           "host": "Naslov IP kamere. V usmerjevalniku ji dodelite stalni naslov.",
           "cloud_password": "Geslo računa TP-Link, v katerega je dodana kamera, uporabljeno za njene nastavitve.",
-          "username": "Račun kamere, uporabljen za video tokove in dogodke zaznavanja.",
+          "username": "Račun kamere, uporabljen za video tokove in dogodke zaznavanja. Za zvezdišče ali notranji zvonec pustite prazno.",
           "password": "Geslo računa kamere.",
           "control_port": "443 za kamere in zvonce."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Napačno geslo. Uporabite geslo računa Tapo in preverite, ali je Združljivost z aplikacijami tretjih oseb vklopljena.",
       "suspended": "Kamera po preveč neuspelih poskusih za nekaj časa blokira prijave. Poskusite znova čez nekaj minut.",
-      "cannot_connect": "Kamera se ni odzvala. Preverite njen naslov in ali so vrata 443, 554 in 2020 dosegljiva."
+      "cannot_connect": "Kamera se ni odzvala. Preverite njen naslov in ali so vrata 443, 554 in 2020 dosegljiva.",
+      "account_required": "Kamera potrebuje svoj račun kamere."
     },
     "abort": {
       "already_configured": "Ta kamera je že nastavljena.",
@@ -63,6 +64,7 @@
           "motion_timeout": "Varnostna časovna omejitev zaznav (s)",
           "rtsp_transport": "Prenos RTSP",
           "extra_ffmpeg_arguments": "Dodatni argumenti FFmpeg za posnetke",
+          "sync_clock": "Ohranjaj točno uro",
           "sync_recordings": "Ohrani kopijo posnetkov",
           "recordings_days": "Število dni hrambe posnetkov",
           "recordings_folder": "Mapa posnetkov"
@@ -74,6 +76,7 @@
           "motion_timeout": "Zaznava brez novic tako dolgo se izklopi. 0, da ostane aktivna, dokler je kamera ne konča.",
           "rtsp_transport": "TCP je najbolj zanesljiv.",
           "extra_ffmpeg_arguments": "Dodani ukazu FFmpeg, ki zajema posnetke.",
+          "sync_clock": "Kameri vsakih nekaj ur posreduje čas iz Home Assistanta, če odstopa. Za kamere brez interneta.",
           "sync_recordings": "Sproti kopira vsak posnetek s kartice SD v Home Assistant. Izklopljeno: posnetek se kopira ob predvajanju.",
           "recordings_days": "Starejše kopije se izbrišejo; kartica SD ostane nedotaknjena.",
           "recordings_folder": "Absolutna pot. Prazno: lastna mapa med mediji Home Assistanta."

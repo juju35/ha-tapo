@@ -74,6 +74,12 @@
       },
       "patrol_stop": {
         "default": "mdi:stop"
+      },
+      "sync_clock": {
+        "default": "mdi:clock-check-outline"
+      },
+      "chime_play": {
+        "default": "mdi:play"
       }
     },
     "light": {
@@ -115,6 +121,24 @@
       },
       "alarm_duration": {
         "default": "mdi:timer-alert-outline"
+      },
+      "siren_volume": {
+        "default": "mdi:volume-high"
+      },
+      "siren_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "chime_volume": {
+        "default": "mdi:volume-high"
+      },
+      "chime_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "chime_play_volume": {
+        "default": "mdi:volume-high"
+      },
+      "chime_play_duration": {
+        "default": "mdi:timer-outline"
       }
     },
     "select": {
@@ -180,6 +204,21 @@
       },
       "alarm_volume": {
         "default": "mdi:volume-high"
+      },
+      "quick_response": {
+        "default": "mdi:message-reply-text-outline"
+      },
+      "timezone": {
+        "default": "mdi:map-clock-outline"
+      },
+      "siren_sound": {
+        "default": "mdi:bullhorn-outline"
+      },
+      "chime_sound": {
+        "default": "mdi:music-note"
+      },
+      "chime_play_sound": {
+        "default": "mdi:music-note"
       }
     },
     "sensor": {
@@ -300,6 +339,29 @@
       },
       "pir_detection": {
         "default": "mdi:motion-sensor"
+      },
+      "date_on_image": {
+        "default": "mdi:calendar"
+      },
+      "weekday_on_image": {
+        "default": "mdi:calendar-week"
+      },
+      "logo_on_image": {
+        "default": "mdi:watermark"
+      },
+      "doorbell_ring": {
+        "default": "mdi:doorbell"
+      },
+      "chime_ring": {
+        "default": "mdi:bell-ring-outline"
+      },
+      "chime_ringtone": {
+        "default": "mdi:bell-ring"
+      }
+    },
+    "text": {
+      "image_text": {
+        "default": "mdi:format-text"
       }
     }
   },

@@ -98,6 +98,8 @@ class TapoFirmwareUpdate(TapoEntity, UpdateEntity):
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data
-    if coordinator.data.get("getFirmwareUpdateStatus") is not None:
-        async_add_entities([TapoFirmwareUpdate(coordinator, FIRMWARE)], update_before_add=False)
+    async_add_entities(
+        TapoFirmwareUpdate(coordinator, FIRMWARE)
+        for coordinator in entry.runtime_data.devices
+        if coordinator.data.get("getFirmwareUpdateStatus") is not None
+    )

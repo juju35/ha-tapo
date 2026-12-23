@@ -1,6 +1,7 @@
 """Media source: the recordings of each camera's SD card, by day.
 
-Identifiers: `<entry id>`, `<entry id>/2026-12-23`, `<entry id>/2026-12-23/<start>-<end>`.
+Identifiers: `<camera>`, `<camera>/2026-12-23`, `<camera>/2026-12-23/<start>-<end>`, where `<camera>` is its config
+entry id, followed by `.` and its own id when it is behind a hub.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from homeassistant.core import HomeAssistant
 
 from .api import TapoError
 from .const import DOMAIN
-from .recordings import URL, Recordings, get_recordings, parse_name
+from .recordings import URL, Recordings, all_recordings, get_recordings, parse_name
 
 MIME_TYPE = "video/mp4"
 
@@ -34,50 +35,49 @@ class TapoMediaSource(MediaSource):
         self._hass = hass
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
-        entry_id, _, rest = (item.identifier or "").partition("/")
+        key, _, rest = (item.identifier or "").partition("/")
         name = f"{rest.rpartition('/')[2]}.mp4"
-        if get_recordings(self._hass, entry_id) is None or parse_name(name) is None:
+        if get_recordings(self._hass, key) is None or parse_name(name) is None:
             raise Unresolvable(translation_domain=DOMAIN, translation_key="recording_not_found")
-        return PlayMedia(URL.format(entry_id=entry_id, name=name), MIME_TYPE)
+        return PlayMedia(URL.format(key=key, name=name), MIME_TYPE)
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
         if not item.identifier:
             return self._cameras()
-        entry_id, _, day = item.identifier.partition("/")
-        entry = self._hass.config_entries.async_get_entry(entry_id)
-        recordings = get_recordings(self._hass, entry_id)
-        if entry is None or recordings is None or "/" in day:
+        key, _, day = item.identifier.partition("/")
+        recordings = get_recordings(self._hass, key)
+        if recordings is None or "/" in day:
             raise BrowseError(translation_domain=DOMAIN, translation_key="recording_not_found")
         try:
             if day:
-                return await self._day(entry_id, day, recordings)
+                return await self._day(key, day, recordings)
             days = await recordings.async_days()
         except TapoError as err:
             raise BrowseError(
                 translation_domain=DOMAIN,
                 translation_key="recordings_failed",
-                translation_placeholders={"name": entry.title, "error": str(err)},
+                translation_placeholders={"name": recordings.title, "error": str(err)},
             ) from err
-        node = _folder(entry_id, entry.title)
-        node.children = [_folder(f"{entry_id}/{day}", day) for day in days]
+        node = _folder(key, recordings.title)
+        node.children = [_folder(f"{key}/{day}", day) for day in days]
         return node
 
     def _cameras(self) -> BrowseMediaSource:
         node = _folder(None, self.name)
         node.children = [
-            _folder(entry.entry_id, entry.title)
-            for entry in self._hass.config_entries.async_loaded_entries(DOMAIN)
-            if (recordings := get_recordings(self._hass, entry.entry_id)) is not None and recordings.available
+            _folder(recordings.key, recordings.title)
+            for recordings in all_recordings(self._hass)
+            if recordings.available
         ]
         return node
 
-    async def _day(self, entry_id: str, day: str, recordings: Recordings) -> BrowseMediaSource:
-        node = _folder(f"{entry_id}/{day}", day)
+    async def _day(self, key: str, day: str, recordings: Recordings) -> BrowseMediaSource:
+        node = _folder(f"{key}/{day}", day)
         node.children_media_class = MediaClass.VIDEO
         node.children = [
             BrowseMediaSource(
                 domain=DOMAIN,
-                identifier=f"{entry_id}/{day}/{recording.name}",
+                identifier=f"{key}/{day}/{recording.name}",
                 media_class=MediaClass.VIDEO,
                 media_content_type=MediaType.VIDEO,
                 title=f"{recordings.local(recording.start):%H:%M:%S} - {recordings.local(recording.end):%H:%M:%S}",

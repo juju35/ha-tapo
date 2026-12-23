@@ -8,7 +8,7 @@ from datetime import timedelta
 from time import monotonic
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from homeassistant.const import CONF_SCAN_INTERVAL
+from homeassistant.const import CONF_SCAN_INTERVAL, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.debounce import Debouncer
@@ -29,6 +29,8 @@ from .api import (
     TapoSuspendedError,
 )
 from .const import (
+    BATTERY_SCAN_INTERVAL,
+    CHIME_MAX_VOLUME,
     DEFAULT_MOVE_ANGLE,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_STREAM_QUALITY,
@@ -39,7 +41,7 @@ from .const import (
     STALE_ANSWER_LIMIT,
     UNUSED_METHODS,
 )
-from .model import TapoData
+from .model import TapoData, is_camera
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -63,7 +65,14 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
     # Stream of the camera entity (select "stream quality").
     stream_quality: str = DEFAULT_STREAM_QUALITY
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: TapoClient) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        client: TapoClient,
+        hub: TapoCoordinator | None = None,
+        child_id: str | None = None,
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -75,6 +84,12 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
             always_update=False,
         )
         self.client = client
+        # A camera behind a hub: the hub's coordinator, and the camera's id there. For a hub, its cameras.
+        self.hub = hub
+        self.child_id = child_id
+        self.children: list[TapoCoordinator] = []
+        # What the play button of a chime plays: volume, duration (0: the sound once), sound.
+        self.chime_play: dict[str, Any] = {"volume": CHIME_MAX_VOLUME, "duration": 0}
         # Monotonic time of the last refresh that asked every request; None: the next one must.
         self._full_at: float | None = None
         self._logins_seen = 0
@@ -82,6 +97,25 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
         self._failing_since: dict[str, float] = {}
         # Requests this camera does not support (never answered): asked again at full refreshes only.
         self._unsupported: frozenset[str] = frozenset()
+
+    @property
+    def devices(self) -> list[TapoCoordinator]:
+        """The device of the entry, then the cameras behind it."""
+        return [self, *self.children]
+
+    @property
+    def device_key(self) -> str:
+        """What identifies the device: its MAC address, or its id behind a hub."""
+        return self.child_id or self.config_entry.unique_id or self.config_entry.entry_id
+
+    @property
+    def has_video(self) -> bool:
+        """The device has a stream and events of its own: not a hub, a chime or a camera behind a hub."""
+        return self.child_id is None and bool(self.config_entry.data.get(CONF_USERNAME)) and is_camera(self._info)
+
+    @property
+    def _info(self) -> dict[str, Any]:
+        return self.data.basic_info if self.data else {}
 
     @property
     def failing(self) -> list[str]:
@@ -134,7 +168,13 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
         if full:
             self._full_at, self._logins_seen = now, self.client.logins
             self._unsupported = self._never_answered(raw, omit)
+            self._slow_down(raw)
         return TapoData(raw=self._merge(raw, omit, now))
+
+    def _slow_down(self, raw: dict[str, list[Any]]) -> None:
+        """A battery camera behind a hub is read less often: each time may wake it up."""
+        if self.child_id is not None and "battery_percent" in TapoData(raw=raw).basic_info:
+            self.update_interval = max(self.update_interval, timedelta(seconds=BATTERY_SCAN_INTERVAL))
 
     def _never_answered(self, raw: dict[str, list[Any]], omit: frozenset[str]) -> frozenset[str]:
         """Requests refused now that never had an answer: features this camera lacks.
@@ -217,10 +257,10 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
 
     @property
     def device_info(self) -> DeviceInfo:
-        info = self.data.basic_info if self.data else {}
+        info = self._info
         mac = self.data.mac if self.data else None
-        return DeviceInfo(
-            identifiers={(DOMAIN, self.config_entry.unique_id or self.config_entry.entry_id)},
+        device = DeviceInfo(
+            identifiers={(DOMAIN, self.device_key)},
             connections={(CONNECTION_NETWORK_MAC, mac)} if mac else set(),
             manufacturer="TP-Link",
             model=info.get("device_model") or info.get("dev_name"),
@@ -228,3 +268,6 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
             sw_version=info.get("sw_version"),
             hw_version=info.get("hw_version"),
         )
+        if self.hub is not None:
+            device["via_device"] = (DOMAIN, self.hub.device_key)
+        return device

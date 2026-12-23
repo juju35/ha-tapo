@@ -14,6 +14,7 @@ from pytapo import Tapo
 
 from . import TapoConfigEntry
 from .alarm import ALARM, set_alarm
+from .chime import chime_numbers
 from .const import DEFAULT_MOVE_ANGLE
 from .entity import TapoDescribedEntity, TapoDescriptionMixin, TapoEntity
 from .model import TapoData
@@ -133,6 +134,33 @@ NUMBERS: tuple[TapoNumberDescription, ...] = (
     ),
 )
 
+HUB_NUMBERS: tuple[TapoNumberDescription, ...] = (
+    TapoNumberDescription(
+        key="siren_volume",
+        translation_key="siren_volume",
+        entity_category=EntityCategory.CONFIG,
+        native_min_value=1,
+        native_max_value=10,
+        native_step=1,
+        method="getSirenConfig",
+        path=("volume",),
+        setter=lambda tapo, value: tapo.setHubSirenConfig(volume=str(value)),
+    ),
+    TapoNumberDescription(
+        key="siren_duration",
+        translation_key="siren_duration",
+        entity_category=EntityCategory.CONFIG,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        native_min_value=1,
+        native_max_value=599,
+        native_step=1,
+        mode=NumberMode.BOX,
+        method="getSirenConfig",
+        path=("duration",),
+        setter=lambda tapo, value: tapo.setHubSirenConfig(duration=value),
+    ),
+)
+
 MOVE_ANGLE = NumberEntityDescription(
     key="move_angle",
     translation_key="move_angle",
@@ -193,9 +221,11 @@ class TapoMoveAngle(TapoEntity, RestoreNumber):
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data
-    data = coordinator.data
-    entities: list[NumberEntity] = [TapoNumber(coordinator, d) for d in NUMBERS if d.supported(data)]
-    if data.ptz:
-        entities.append(TapoMoveAngle(coordinator, MOVE_ANGLE))
+    entities: list[NumberEntity] = []
+    for coordinator in entry.runtime_data.devices:
+        data = coordinator.data
+        entities += [TapoNumber(coordinator, d) for d in (*NUMBERS, *HUB_NUMBERS) if d.supported(data)]
+        entities += chime_numbers(coordinator)
+        if data.ptz:
+            entities.append(TapoMoveAngle(coordinator, MOVE_ANGLE))
     async_add_entities(entities)

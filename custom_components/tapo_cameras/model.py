@@ -7,9 +7,13 @@ entities read their value through a path in it. A feature is supported when its 
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from dataclasses import dataclass, field
 from typing import Any
+
+from .const import TYPE_CHIME, TYPE_HUB
 
 Path = tuple[str | int, ...]
 
@@ -73,6 +77,40 @@ def size_in_bytes(value: Any) -> float | None:
     return float(match["value"]) * _UNIT_BYTES[unit]
 
 
+def _decoded(value: Any) -> str | None:
+    """A name a chime gives in base64."""
+    try:
+        return base64.b64decode(value, validate=True).decode() or None
+    except (TypeError, ValueError, binascii.Error):
+        return None
+
+
+def device_info(answer: Any) -> dict[str, Any]:
+    """The device information, under the names the cameras use: a chime has its own."""
+    if (info := dig(answer, "device_info", "basic_info")) is not None:
+        return info
+    if not isinstance(answer, dict) or answer.get("type") != TYPE_CHIME:
+        return answer if isinstance(answer, dict) else {}
+    return {
+        **answer,
+        "device_type": TYPE_CHIME,
+        "device_alias": _decoded(answer.get("nickname")),
+        "device_model": answer.get("model"),
+        "sw_version": answer.get("fw_ver"),
+        "hw_version": answer.get("hw_ver"),
+        "ssid": _decoded(answer.get("ssid")),
+    }
+
+
+def is_hub(info: dict[str, Any]) -> bool:
+    return info.get("device_type") == TYPE_HUB
+
+
+def is_camera(info: dict[str, Any]) -> bool:
+    """A camera or a doorbell; hubs and chimes have no stream, no events and no camera account."""
+    return info.get("device_type") not in (TYPE_CHIME, TYPE_HUB)
+
+
 @dataclass(slots=True)
 class TapoData:
     """Answers of the camera to the batched request."""
@@ -105,7 +143,7 @@ class TapoData:
 
     @property
     def basic_info(self) -> dict[str, Any]:
-        return self.get("getDeviceInfo", "device_info", "basic_info") or {}
+        return device_info(self.get("getDeviceInfo") or self.get("get_device_info") or {})
 
     @property
     def mac(self) -> str | None:
@@ -137,6 +175,44 @@ class TapoData:
                 if info:
                     disks.append(info)
         return disks
+
+    # Hub
+
+    @property
+    def child_cameras(self) -> list[str]:
+        """The ids of the cameras behind a hub; its other devices (sensors, buttons) are left out."""
+        children = []
+        for child in self.get("getChildDeviceList", "child_device_list") or []:
+            child_id = child.get("device_id") if isinstance(child, dict) else None
+            if isinstance(child_id, str) and child_id.isalnum() and not str(child.get("category")).startswith("subg."):
+                children.append(child_id)
+        return children
+
+    @property
+    def siren_types(self) -> list[str]:
+        # Asked twice, for the cameras and for the hubs.
+        lists = (self.get("getSirenTypeList", "siren_type_list", index=index) for index in (0, 1))
+        return next((list(types) for types in lists if types), [])
+
+    # Chime
+
+    @property
+    def chimes(self) -> dict[str, int]:
+        """Doorbell paired with the chime (its MAC address) → index of its settings."""
+        return {str(mac): index for index, mac in enumerate(self.get("get_pair_list", "mac_list") or [])}
+
+    @property
+    def chime_sounds(self) -> list[str]:
+        return [str(sound) for sound in self.get("get_support_alarm_type_list", "alarm_type_list") or []]
+
+    # Doorbell
+
+    @property
+    def quick_responses(self) -> dict[str, str]:
+        """Name of a recorded answer → its id."""
+        audio = self.get("getQuickRespList", "quick_response", "quick_resp_audio") or []
+        found = (value for item in audio if isinstance(item, dict) for value in item.values())
+        return {str(a["name"]): str(a["id"]) for a in found if isinstance(a, dict) and {"id", "name"} <= a.keys()}
 
     # Network
 

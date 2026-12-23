@@ -15,7 +15,7 @@
         "data_description": {
           "host": "Adres IP kamery. Przypisz jej stały adres w routerze.",
           "cloud_password": "Hasło konta TP-Link, do którego dodano kamerę, używane do jej ustawień.",
-          "username": "Konto kamery, używane do strumieni wideo i zdarzeń wykrywania.",
+          "username": "Konto kamery, używane do strumieni wideo i zdarzeń wykrywania. Pozostaw puste dla huba lub gongu.",
           "password": "Hasło konta kamery.",
           "control_port": "443 dla kamer i dzwonków."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Błędne hasło. Użyj hasła konta Tapo i sprawdź, czy Zgodność z usługami innych firm jest włączona.",
       "suspended": "Po zbyt wielu nieudanych próbach kamera blokuje logowanie na jakiś czas. Spróbuj ponownie za kilka minut.",
-      "cannot_connect": "Kamera nie odpowiedziała. Sprawdź jej adres oraz czy porty 443, 554 i 2020 są osiągalne."
+      "cannot_connect": "Kamera nie odpowiedziała. Sprawdź jej adres oraz czy porty 443, 554 i 2020 są osiągalne.",
+      "account_required": "Kamera wymaga swojego konta kamery."
     },
     "abort": {
       "already_configured": "Ta kamera jest już skonfigurowana.",
@@ -63,6 +64,7 @@
           "motion_timeout": "Limit bezpieczeństwa wykryć (s)",
           "rtsp_transport": "Transport RTSP",
           "extra_ffmpeg_arguments": "Dodatkowe argumenty FFmpeg dla zrzutów",
+          "sync_clock": "Utrzymuj dokładny czas",
           "sync_recordings": "Zachowuj kopię nagrań",
           "recordings_days": "Liczba dni przechowywania nagrań",
           "recordings_folder": "Folder nagrań"
@@ -74,6 +76,7 @@
           "motion_timeout": "Wykrycie bez nowych informacji przez ten czas zostaje wyłączone. 0, aby było aktywne, dopóki kamera go nie zakończy.",
           "rtsp_transport": "TCP jest najbardziej niezawodny.",
           "extra_ffmpeg_arguments": "Dodawane do polecenia FFmpeg wykonującego zrzuty.",
+          "sync_clock": "Co kilka godzin przekazuje kamerze czas Home Assistant, gdy się rozjedzie. Dla kamer bez internetu.",
           "sync_recordings": "Kopiuje na bieżąco każde nagranie z karty SD do Home Assistanta. Wyłączone: nagranie jest kopiowane podczas odtwarzania.",
           "recordings_days": "Starsze kopie są usuwane; karta SD pozostaje nietknięta.",
           "recordings_folder": "Ścieżka bezwzględna. Puste: osobny folder w multimediach Home Assistanta."

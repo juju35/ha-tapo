@@ -27,7 +27,7 @@ from homeassistant.util import slugify
 from pytapo import Tapo
 from pytapo.media_stream.downloader import Downloader
 
-from .api import TapoClient, TapoError
+from .api import TapoError
 from .const import (
     CONF_RECORDINGS_DAYS,
     CONF_RECORDINGS_FOLDER,
@@ -41,13 +41,14 @@ from .const import (
     RECORDINGS_SYNC_INTERVAL,
     RECORDINGS_SYNC_TRIES,
 )
+from .model import is_camera
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
+    from .coordinator import TapoCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
-URL = f"/api/{DOMAIN}/recordings/{{entry_id}}/{{name}}"
+URL = f"/api/{DOMAIN}/recordings/{{key}}/{{name}}"
 _FILE = re.compile(r"^(\d{1,12})-(\d{1,12})\.mp4$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _COPY = re.compile(r"^\d{2}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$")
@@ -92,18 +93,26 @@ def folder_allowed(hass: HomeAssistant, folder: str) -> bool:
 class Recordings:
     """The recordings of one camera."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: TapoClient) -> None:
+    def __init__(self, hass: HomeAssistant, coordinator: TapoCoordinator) -> None:
+        entry = coordinator.config_entry
         self._hass = hass
         self._entry = entry
-        self._client = client
+        self._coordinator = coordinator
+        self._client = coordinator.client
+        # How the media source names the camera: its entry, and its id behind a hub.
+        self.key = entry.entry_id + (f".{coordinator.child_id}" if coordinator.child_id else "")
+        self.title = entry.title
+        if coordinator.child_id:
+            self.title = str(coordinator.data.basic_info.get("device_alias") or coordinator.child_id)
         # Not in the configuration folder: played recordings have no place in the backups.
-        self._cache = Path(gettempdir()) / DOMAIN / slugify(entry.unique_id or entry.entry_id)
+        self._cache = Path(gettempdir()) / DOMAIN / slugify(coordinator.device_key)
         self.synced = bool(entry.options.get(CONF_SYNC_RECORDINGS))
         self._days = int(entry.options.get(CONF_RECORDINGS_DAYS, DEFAULT_RECORDINGS_DAYS))
         folder = entry.options.get(CONF_RECORDINGS_FOLDER)
         self._folder = (Path(folder) if folder else default_folder(hass)) / self._directory()
         # One recording at a time: the camera has a single slot for them.
-        self._lock = asyncio.Lock()
+        hub = coordinator.hub.recordings if coordinator.hub else None
+        self._lock: asyncio.Lock = hub._lock if hub else asyncio.Lock()
         self._tasks: dict[Recording, asyncio.Task[Path]] = {}
         self._lists: dict[str, tuple[float, Any]] = {}
         # Seconds the camera's clock is behind Home Assistant's.
@@ -112,7 +121,12 @@ class Recordings:
 
     def _directory(self) -> str:
         """The camera's own directory: its name, with its MAC address when another camera has the same."""
-        name = slugify(self._entry.title) or self._entry.entry_id
+        name = slugify(self.title) or self._entry.entry_id
+        if self._coordinator.hub is not None:
+            # Behind a hub: the hub's name first, then the camera's id when another one has the same name.
+            names = [slugify(str(c.data.basic_info.get("device_alias"))) for c in self._coordinator.hub.children]
+            name = f"{slugify(self._entry.title)}_{name}"
+            return name if names.count(slugify(self.title)) == 1 else f"{name}_{self._coordinator.child_id}".lower()
         others = (e for e in self._hass.config_entries.async_entries(DOMAIN) if e.entry_id != self._entry.entry_id)
         if any(slugify(e.title) == name for e in others):
             return f"{name}_{slugify(self._entry.unique_id or self._entry.entry_id)}"
@@ -120,9 +134,11 @@ class Recordings:
 
     @property
     def available(self) -> bool:
-        """The camera has an SD card."""
-        data = self._entry.runtime_data.data
-        return bool(data and data.disks)
+        """The camera has an SD card, its own or the hub's."""
+        if self._coordinator.hub is None:
+            return bool(self._coordinator.data.disks) and is_camera(self._coordinator.data.basic_info)
+        hub = self._coordinator.hub.data
+        return bool(self._coordinator.data.disks or hub.disks or hub.get("getHubStorage"))
 
     # Lists
 
@@ -334,8 +350,8 @@ class RecordingView(HomeAssistantView):
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
 
-    async def get(self, _request: web.Request, entry_id: str, name: str) -> web.StreamResponse:
-        recordings = get_recordings(self._hass, entry_id)
+    async def get(self, _request: web.Request, key: str, name: str) -> web.StreamResponse:
+        recordings = get_recordings(self._hass, key)
         recording = parse_name(name)
         if recordings is None or recording is None:
             return web.Response(status=404)
@@ -347,9 +363,11 @@ class RecordingView(HomeAssistantView):
         return web.FileResponse(path, headers={"Content-Type": "video/mp4", "Cache-Control": "private, max-age=86400"})
 
 
-def get_recordings(hass: HomeAssistant, entry_id: str) -> Recordings | None:
-    """The recordings of a camera that is set up."""
-    entry = hass.config_entries.async_get_entry(entry_id)
-    if entry is None or entry.domain != DOMAIN:
-        return None
-    return getattr(getattr(entry, "runtime_data", None), "recordings", None)
+def all_recordings(hass: HomeAssistant) -> list[Recordings]:
+    """The recordings of every camera that is set up."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    return [device.recordings for entry in entries for device in entry.runtime_data.devices if device.recordings]
+
+
+def get_recordings(hass: HomeAssistant, key: str) -> Recordings | None:
+    return next((recordings for recordings in all_recordings(hass) if recordings.key == key), None)

@@ -26,6 +26,7 @@ from .const import (
     CONF_RECORDINGS_DAYS,
     CONF_RECORDINGS_FOLDER,
     CONF_RTSP_TRANSPORT,
+    CONF_SYNC_CLOCK,
     CONF_SYNC_RECORDINGS,
     CONTROL_USER,
     DEFAULT_CONTROL_PORT,
@@ -39,7 +40,7 @@ from .const import (
     MIN_SCAN_INTERVAL,
     RTSP_TRANSPORTS,
 )
-from .model import dig
+from .model import device_info, is_camera
 from .recordings import folder_allowed
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,8 +58,7 @@ def _probe(hass: HomeAssistant, host: str, cloud_password: str, port: int) -> di
         host, CONTROL_USER, cloud_password, cloud_password, controlPort=port, printWarnInformation=False, hass=hass
     )
     try:
-        info = tapo.basicInfo
-        return dig(info, "device_info", "basic_info") or info
+        return device_info(tapo.basicInfo)
     finally:
         try:
             tapo.close()
@@ -92,8 +92,9 @@ def _camera_schema(defaults: Mapping[str, Any], with_host: bool = True) -> vol.S
     fields.update(
         {
             vol.Required(CONF_CLOUD_PASSWORD): _PASSWORD,
-            vol.Required(CONF_USERNAME, default=defaults.get(CONF_USERNAME, vol.UNDEFINED)): str,
-            vol.Required(CONF_PASSWORD): _PASSWORD,
+            # Not for a hub or a chime: they have no camera account (checked once the device has answered).
+            vol.Optional(CONF_USERNAME, default=defaults.get(CONF_USERNAME, vol.UNDEFINED)): str,
+            vol.Optional(CONF_PASSWORD): _PASSWORD,
         }
     )
     if with_host:
@@ -119,9 +120,12 @@ class TapoConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> tuple[dict[str, Any] | None, dict[str, str]]:
         """Device information of the camera with these credentials, or the form errors."""
         try:
-            return await async_probe(self.hass, host, user_input[CONF_CLOUD_PASSWORD], port), {}
+            info = await async_probe(self.hass, host, user_input[CONF_CLOUD_PASSWORD], port)
         except (TapoAuthError, TapoSuspendedError, CannotConnect) as err:
             return None, _errors_for(err)
+        if is_camera(info) and (missing := [f for f in (CONF_USERNAME, CONF_PASSWORD) if not user_input.get(f)]):
+            return None, dict.fromkeys(missing, "account_required")
+        return info, {}
 
     async def _async_try_form(self, user_input: dict[str, Any]) -> tuple[str, dict[str, Any] | None, dict[str, str]]:
         """The camera of a form with a host: its host, information (unique ID set from its MAC) or errors."""
@@ -213,6 +217,7 @@ class TapoOptionsFlow(OptionsFlowWithReload):
                     CONF_EXTRA_FFMPEG_ARGS,
                     description={"suggested_value": options.get(CONF_EXTRA_FFMPEG_ARGS, "")},
                 ): str,
+                vol.Required(CONF_SYNC_CLOCK, default=options.get(CONF_SYNC_CLOCK, False)): bool,
                 vol.Required(CONF_SYNC_RECORDINGS, default=options.get(CONF_SYNC_RECORDINGS, False)): bool,
                 vol.Required(
                     CONF_RECORDINGS_DAYS, default=options.get(CONF_RECORDINGS_DAYS, DEFAULT_RECORDINGS_DAYS)

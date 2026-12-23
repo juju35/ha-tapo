@@ -15,7 +15,7 @@
         "data_description": {
           "host": "Indirizzo IP della telecamera. Assegnale un indirizzo fisso nel router.",
           "cloud_password": "Password dell'account TP-Link a cui è aggiunta la telecamera, usata per le sue impostazioni.",
-          "username": "Account telecamera, usato per i flussi video e gli eventi di rilevamento.",
+          "username": "Account telecamera, usato per i flussi video e gli eventi di rilevamento. Lasciare vuoto per un hub o una suoneria.",
           "password": "Password dell'account telecamera.",
           "control_port": "443 per telecamere e videocitofoni."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Password errata. Usa la password dell'account Tapo e verifica che la Compatibilità con terze parti sia attiva.",
       "suspended": "La telecamera blocca gli accessi per un po' dopo troppi errori. Riprova tra qualche minuto.",
-      "cannot_connect": "La telecamera non ha risposto. Verifica il suo indirizzo e che le porte 443, 554 e 2020 siano raggiungibili."
+      "cannot_connect": "La telecamera non ha risposto. Verifica il suo indirizzo e che le porte 443, 554 e 2020 siano raggiungibili.",
+      "account_required": "Una telecamera richiede il suo account telecamera."
     },
     "abort": {
       "already_configured": "Questa telecamera è già configurata.",
@@ -63,6 +64,7 @@
           "motion_timeout": "Timeout di sicurezza dei rilevamenti (s)",
           "rtsp_transport": "Trasporto RTSP",
           "extra_ffmpeg_arguments": "Argomenti FFmpeg aggiuntivi per le istantanee",
+          "sync_clock": "Mantieni l'orologio esatto",
           "sync_recordings": "Conserva una copia delle registrazioni",
           "recordings_days": "Giorni di registrazioni conservati",
           "recordings_folder": "Cartella delle registrazioni"
@@ -74,6 +76,7 @@
           "motion_timeout": "Un rilevamento senza novità da questo tempo viene disattivato. 0 per lasciarlo attivo finché la telecamera non lo termina.",
           "rtsp_transport": "TCP è il più affidabile.",
           "extra_ffmpeg_arguments": "Aggiunti al comando FFmpeg che scatta le istantanee.",
+          "sync_clock": "Dà alla telecamera l'ora di Home Assistant ogni poche ore se si discosta. Per telecamere senza internet.",
           "sync_recordings": "Copia ogni registrazione della scheda SD in Home Assistant man mano che arriva. Disattivato: una registrazione viene copiata quando la si riproduce.",
           "recordings_days": "Le copie più vecchie vengono eliminate; la scheda SD non viene mai toccata.",
           "recordings_folder": "Percorso assoluto. Vuoto: una cartella dedicata nei contenuti multimediali di Home Assistant."

@@ -15,7 +15,7 @@
         "data_description": {
           "host": "IP-adres van de camera. Geef de camera een vast adres in je router.",
           "cloud_password": "Wachtwoord van het TP-Link-account waaraan de camera is toegevoegd, gebruikt voor de instellingen.",
-          "username": "Camera-account, gebruikt voor de videostreams en de detectiegebeurtenissen.",
+          "username": "Camera-account, gebruikt voor de videostreams en de detectiegebeurtenissen. Leeg laten voor een hub of een gong.",
           "password": "Wachtwoord van het camera-account.",
           "control_port": "443 voor camera's en deurbellen."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Onjuist wachtwoord. Gebruik het wachtwoord van het Tapo-account en controleer of Compatibiliteit met derden aan staat.",
       "suspended": "De camera blokkeert aanmeldingen een tijdje na te veel mislukte pogingen. Probeer het over enkele minuten opnieuw.",
-      "cannot_connect": "De camera reageerde niet. Controleer het adres en of de poorten 443, 554 en 2020 bereikbaar zijn."
+      "cannot_connect": "De camera reageerde niet. Controleer het adres en of de poorten 443, 554 en 2020 bereikbaar zijn.",
+      "account_required": "Een camera heeft zijn camera-account nodig."
     },
     "abort": {
       "already_configured": "Deze camera is al geconfigureerd.",
@@ -63,6 +64,7 @@
           "motion_timeout": "Veiligheidstime-out van detecties (s)",
           "rtsp_transport": "RTSP-transport",
           "extra_ffmpeg_arguments": "Extra FFmpeg-argumenten voor snapshots",
+          "sync_clock": "Klok gelijk houden",
           "sync_recordings": "Kopie van de opnamen bewaren",
           "recordings_days": "Dagen dat opnamen worden bewaard",
           "recordings_folder": "Map van de opnamen"
@@ -74,6 +76,7 @@
           "motion_timeout": "Een detectie zonder nieuws gedurende deze tijd wordt uitgezet. 0 om hem actief te laten tot de camera hem beëindigt.",
           "rtsp_transport": "TCP is het betrouwbaarst.",
           "extra_ffmpeg_arguments": "Toegevoegd aan de FFmpeg-opdracht die snapshots maakt.",
+          "sync_clock": "Geeft de camera om de paar uur de tijd van Home Assistant als die afwijkt. Voor camera's zonder internet.",
           "sync_recordings": "Kopieert elke opname van de SD-kaart meteen naar Home Assistant. Uit: een opname wordt gekopieerd wanneer u ze afspeelt.",
           "recordings_days": "Oudere kopieën worden verwijderd; de SD-kaart blijft ongemoeid.",
           "recordings_folder": "Absoluut pad. Leeg: een eigen map in de media van Home Assistant."

@@ -15,10 +15,12 @@ from pytapo import Tapo
 
 from . import TapoConfigEntry
 from .alarm import ALARM, set_alarm
+from .chime import chime_switches
 from .const import DOMAIN, READ_ONLY_SMART_TRACK
 from .coordinator import TapoCoordinator
-from .entity import TapoDescribedEntity, TapoDescriptionMixin
+from .entity import TapoDescribedEntity, TapoDescriptionMixin, TapoEntity
 from .model import TapoData, is_on, on_off
+from .osd import apply_osd, osd_shown, set_osd
 
 PARALLEL_UPDATES = 1
 
@@ -225,6 +227,30 @@ SWITCHES: tuple[TapoSwitchDescription, ...] = (
 )
 
 
+# Doorbells: their own sound, and the sound of the chime wired to them.
+DOORBELL_SWITCHES: tuple[TapoSwitchDescription, ...] = (
+    TapoSwitchDescription(
+        key="doorbell_ring",
+        translation_key="doorbell_ring",
+        entity_category=EntityCategory.CONFIG,
+        method="getRingStatus",
+        path=("ring", "status", "enabled"),
+        setter=lambda tapo, on: tapo.setRingStatus(on),
+    ),
+    TapoSwitchDescription(
+        key="chime_ring",
+        translation_key="chime_ring",
+        entity_category=EntityCategory.CONFIG,
+        method="getChimeRingPlan",
+        path=("chime_ring_plan", "chn1_chime_ring_plan", "enabled"),
+        setter=lambda tapo, on: tapo.setChimeRingPlan(enabled=on),
+    ),
+)
+
+# Written on the image: switch → the part of the text.
+IMAGE_PARTS = {"date_on_image": "date", "weekday_on_image": "week", "logo_on_image": "logo"}
+
+
 def smart_track_description(kind: str) -> TapoSwitchDescription:
     """Tracking of one kind of target (people, pet, vehicle…), as the camera names it."""
     return TapoSwitchDescription(
@@ -297,19 +323,58 @@ class TapoAlarmTriggerSwitch(TapoSwitch):
         )
 
 
+class TapoImagePartSwitch(TapoEntity, SwitchEntity):
+    """The date, the day of the week or the logo on the image."""
+
+    def __init__(self, coordinator: TapoCoordinator, key: str) -> None:
+        super().__init__(
+            coordinator,
+            SwitchEntityDescription(key=key, translation_key=key, entity_category=EntityCategory.CONFIG),
+        )
+        self._part = IMAGE_PARTS[key]
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.is_on is not None
+
+    @property
+    def is_on(self) -> bool | None:
+        return osd_shown(self.data, self._part)
+
+    async def _async_set(self, on: bool) -> None:
+        part = self._part
+        await self.coordinator.async_command(
+            lambda tapo: set_osd(tapo, part, on), apply=lambda data: apply_osd(data, part, on)
+        )
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._async_set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._async_set(False)
+
+
+def _switches(coordinator: TapoCoordinator) -> list[SwitchEntity]:
+    data = coordinator.data
+    entities: list[SwitchEntity] = [
+        TapoSwitch(coordinator, d) for d in (*SWITCHES, *DOORBELL_SWITCHES) if d.supported(data)
+    ]
+    if coordinator.child_id is None:  # the library can't write on the image of a camera behind a hub
+        shown = [key for key, part in IMAGE_PARTS.items() if osd_shown(data, part) is not None]
+        entities += [TapoImagePartSwitch(coordinator, key) for key in shown]
+    kinds = [kind for kind in data.smart_track if kind not in READ_ONLY_SMART_TRACK]
+    entities += [TapoSwitch(coordinator, smart_track_description(kind)) for kind in kinds]
+    entities += [TapoAlarmTriggerSwitch(coordinator, name) for name in data.alarm_event_types]
+    return [*entities, *chime_switches(coordinator)]
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data
-    data = coordinator.data
-    entities: list[SwitchEntity] = [TapoSwitch(coordinator, d) for d in SWITCHES if d.supported(data)]
-    kinds = [kind for kind in data.smart_track if kind not in READ_ONLY_SMART_TRACK]
-    entities += [TapoSwitch(coordinator, smart_track_description(kind)) for kind in kinds]
     # A kind the camera reports but refuses to set: drop the switch an earlier version created.
     registry = er.async_get(hass)
     base = entry.unique_id or entry.entry_id
     for kind in READ_ONLY_SMART_TRACK:
         if entity_id := registry.async_get_entity_id("switch", DOMAIN, f"{base}_smart_track_{kind}"):
             registry.async_remove(entity_id)
-    entities += [TapoAlarmTriggerSwitch(coordinator, name) for name in data.alarm_event_types]
-    async_add_entities(entities)
+    async_add_entities(entity for coordinator in entry.runtime_data.devices for entity in _switches(coordinator))

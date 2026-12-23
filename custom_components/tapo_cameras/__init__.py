@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
@@ -9,9 +11,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import service
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
-from .api import TapoClient
+from .api import TapoChildClient, TapoClient
+from .clock import async_keep_clock
 from .const import (
     ATTR_NAME,
     ATTR_PAN,
@@ -22,12 +26,14 @@ from .const import (
     CONF_DETECTION_HOLD,
     CONF_MOTION_TIMEOUT,
     CONF_ONVIF_EVENTS,
+    CONF_SYNC_CLOCK,
     CONF_SYNC_RECORDINGS,
     DEFAULT_CONTROL_PORT,
     DEFAULT_DETECTION_HOLD,
     DEFAULT_MOTION_TIMEOUT,
     DEFAULT_ONVIF_PORT,
     DOMAIN,
+    FULL_REFRESH_INTERVAL,
     SERVICE_DELETE_PRESET,
     SERVICE_GO_TO_PRESET,
     SERVICE_PTZ,
@@ -35,6 +41,7 @@ from .const import (
 )
 from .coordinator import TapoCoordinator
 from .events import OnvifEvents
+from .model import is_hub
 from .recordings import Recordings, RecordingView
 
 PLATFORMS = [
@@ -47,6 +54,7 @@ PLATFORMS = [
     Platform.SENSOR,
     Platform.SIREN,
     Platform.SWITCH,
+    Platform.TEXT,
     Platform.UPDATE,
 ]
 
@@ -88,7 +96,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TapoConfigEntry) -> bool
         await client.async_close()
         raise
 
-    if options.get(CONF_ONVIF_EVENTS, True) and data.get(CONF_USERNAME):
+    if options.get(CONF_ONVIF_EVENTS, True) and coordinator.has_video:
         coordinator.events = OnvifEvents(
             hass,
             data[CONF_HOST],
@@ -101,12 +109,42 @@ async def async_setup_entry(hass: HomeAssistant, entry: TapoConfigEntry) -> bool
         )
         coordinator.events.async_start()
 
-    coordinator.recordings = Recordings(hass, entry, client)
+    await _async_add_children(hass, coordinator)
+    for device in coordinator.devices:
+        device.recordings = Recordings(hass, device)
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    if options.get(CONF_SYNC_RECORDINGS) and coordinator.recordings.available:
-        entry.async_create_background_task(hass, coordinator.recordings.async_sync(), f"{DOMAIN} recordings")
+    if options.get(CONF_SYNC_RECORDINGS):
+        for device in coordinator.devices:
+            if device.recordings.available:
+                entry.async_create_background_task(hass, device.recordings.async_sync(), f"{DOMAIN} recordings")
+    if options.get(CONF_SYNC_CLOCK) and coordinator.has_video:
+        entry.async_create_background_task(hass, async_keep_clock(coordinator), f"{DOMAIN} clock")
     return True
+
+
+async def _async_add_children(hass: HomeAssistant, hub: TapoCoordinator) -> None:
+    """The cameras behind a hub, each a device of its own; one that doesn't answer is looked for again later."""
+    entry = hub.config_entry
+    # Registered first: its cameras' devices point at it.
+    dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **hub.device_info)
+
+    async def read(child_id: str) -> TapoCoordinator | None:
+        child = TapoCoordinator(hass, entry, TapoChildClient(hass, hub.client, child_id), hub, child_id)
+        await child.async_refresh()
+        return child if child.last_update_success else None
+
+    hub.children = [child for child_id in hub.data.child_cameras if (child := await read(child_id)) is not None]
+
+    async def look_again(_now: datetime) -> None:
+        known = {child.child_id for child in hub.children}
+        for child_id in hub.data.child_cameras:
+            if child_id not in known and await read(child_id) is not None:
+                hass.config_entries.async_schedule_reload(entry.entry_id)
+                return
+
+    if is_hub(hub.data.basic_info):
+        entry.async_on_unload(async_track_time_interval(hass, look_again, FULL_REFRESH_INTERVAL))
 
 
 def _device_id(hass: HomeAssistant, entry: TapoConfigEntry) -> str | None:

@@ -15,7 +15,7 @@
         "data_description": {
           "host": "Kameraets IP-adresse. Giv det en fast adresse i din router.",
           "cloud_password": "Adgangskoden til den TP-Link-konto, kameraet er tilføjet, brugt til dets indstillinger.",
-          "username": "Kamerakonto, brugt til videostreams og detektionshændelser.",
+          "username": "Kamerakonto, brugt til videostreams og detektionshændelser. Lad feltet være tomt for en hub eller en klokke.",
           "password": "Adgangskode til kamerakontoen.",
           "control_port": "443 for kameraer og dørklokker."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Forkert adgangskode. Brug adgangskoden til Tapo-kontoen, og kontrollér, at Tredjepartskompatibilitet er slået til.",
       "suspended": "Kameraet blokerer login i et stykke tid efter for mange fejl. Prøv igen om et par minutter.",
-      "cannot_connect": "Kameraet svarede ikke. Kontrollér adressen, og at portene 443, 554 og 2020 kan nås."
+      "cannot_connect": "Kameraet svarede ikke. Kontrollér adressen, og at portene 443, 554 og 2020 kan nås.",
+      "account_required": "Et kamera skal bruge sin kamerakonto."
     },
     "abort": {
       "already_configured": "Dette kamera er allerede konfigureret.",
@@ -63,6 +64,7 @@
           "motion_timeout": "Sikkerhedstimeout for detektioner (s)",
           "rtsp_transport": "RTSP-transport",
           "extra_ffmpeg_arguments": "Ekstra FFmpeg-argumenter til snapshots",
+          "sync_clock": "Hold uret rigtigt",
           "sync_recordings": "Gem en kopi af optagelserne",
           "recordings_days": "Dage optagelser gemmes",
           "recordings_folder": "Mappe til optagelserne"
@@ -74,6 +76,7 @@
           "motion_timeout": "En detektion uden nyt i så lang tid slås fra. 0 for at holde den aktiv, til kameraet afslutter den.",
           "rtsp_transport": "TCP er det mest pålidelige.",
           "extra_ffmpeg_arguments": "Tilføjes til FFmpeg-kommandoen, der tager snapshots.",
+          "sync_clock": "Giver kameraet Home Assistants tid med få timers mellemrum, hvis det afviger. Til kameraer uden internet.",
           "sync_recordings": "Kopierer løbende hver optagelse på SD-kortet til Home Assistant. Fra: en optagelse kopieres, når den afspilles.",
           "recordings_days": "Ældre kopier slettes; SD-kortet røres aldrig.",
           "recordings_folder": "Absolut sti. Tom: en egen mappe i Home Assistants medier."

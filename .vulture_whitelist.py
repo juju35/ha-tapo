@@ -83,3 +83,6 @@ _.children  # unused attribute (custom_components/tapo_cameras/media_source.py:6
 _.children_media_class  # unused attribute (custom_components/tapo_cameras/media_source.py:76), read by Home Assistant
 _.audio_sample_rate  # unused attribute (custom_components/tapo_cameras/recordings.py:216), read by the library
 url  # unused variable (custom_components/tapo_cameras/recordings.py:331), read by Home Assistant
+_._attr_translation_placeholders  # unused attribute (custom_components/tapo_cameras/chime.py:54), read by Home Assistant
+_.timeCorrection  # unused attribute (custom_components/tapo_cameras/clock.py:143), read by the library
+_.async_set_value  # unused method (custom_components/tapo_cameras/text.py:35), called by Home Assistant

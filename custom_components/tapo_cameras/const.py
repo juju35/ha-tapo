@@ -18,6 +18,22 @@ CONF_EXTRA_FFMPEG_ARGS: Final = "extra_ffmpeg_arguments"
 CONF_SYNC_RECORDINGS: Final = "sync_recordings"
 CONF_RECORDINGS_DAYS: Final = "recordings_days"
 CONF_RECORDINGS_FOLDER: Final = "recordings_folder"
+CONF_SYNC_CLOCK: Final = "sync_clock"
+
+# Seconds between two looks at the camera's clock, and the difference left alone.
+CLOCK_SYNC_INTERVAL: Final = 6 * 3600
+CLOCK_TOLERANCE: Final = 5
+
+# The devices without video: no camera account, their settings only.
+TYPE_CHIME: Final = "SMART.TAPOCHIME"
+TYPE_HUB: Final = "SMART.TAPOHUB"
+# Seconds between two reads of a hub's battery camera, at least: each one may wake it up.
+BATTERY_SCAN_INTERVAL: Final = 300
+
+# Sound of a chime: its volume, and its duration in seconds when it is not played just once.
+CHIME_MAX_VOLUME: Final = 15
+CHIME_MIN_DURATION: Final = 5
+CHIME_MAX_DURATION: Final = 30
 
 # Recordings of the SD card: days a copy is kept, seconds between two looks for new ones, copies given up after.
 DEFAULT_RECORDINGS_DAYS: Final = 7
@@ -67,16 +83,13 @@ UNUSED_METHODS: Final = frozenset(
         "getBatteryPowerSave",
         "getBatteryStatistic",
         "getChargingMode",
-        "getChildDeviceList",
         "getChimeCtrlList",
-        "getChimeRingPlan",
         "getClipsConfig",
         "getClockStatus",
         "getDstRule",
         "getDualCamCapability",
         "getDualCamLinkage",
         "getFloodlightCapability",
-        "getHubStorage",
         "getLightFrequencyCapability",
         "getLightTypeList",
         "getLinkageTargetCapability",
@@ -84,10 +97,6 @@ UNUSED_METHODS: Final = frozenset(
         "getPirDetCapability",
         "getPirSensitivity",
         "getPowerMode",
-        "getQuickRespList",
-        "getRingStatus",
-        "getSirenTypeList",
-        "getTimezone",
         "getVideoCapability",
         "getWakeUpConfig",
         "readLinkageTargetSetting",
@@ -118,9 +127,18 @@ SLOW_METHODS: Final = frozenset(
         "getVideoQualities",
         "getFloodlightConfig",
         "getPirDetConfig",
+        "getChildDeviceList",
+        "getChimeRingPlan",
+        "getHubStorage",
+        "getOsd",
+        "getQuickRespList",
+        "getRingStatus",
+        "getSirenTypeList",
+        "getTimezone",
+        "get_support_alarm_type_list",
     }
 )
-# Requests the library's batched read does not know, asked in a second batch (baby camera features).
+# Requests the library's batched read does not know, asked in a second batch (baby camera features, text on the image).
 # A camera that lacks them refuses them at the first full refresh; they are then left out like any
 # unsupported request.
 EXTRA_REQUESTS: Final = {
@@ -130,6 +148,7 @@ EXTRA_REQUESTS: Final = {
     "getCaregiverDetectionConfig": {"caregiver_detection": {"name": ["detection"]}},
     "getFacecoverDetectionConfig": {"facecover_detection": {"name": ["detection"]}},
     "getMusicList": {"music": {"get_music_list": {}}},
+    "getOsd": {"OSD": {"name": ["logo", "date", "week", "font"], "table": ["label_info"]}},
 }
 FULL_REFRESH_INTERVAL: Final = timedelta(minutes=10)
 # An answer that failed this time is replaced by the last good one for at most this long

@@ -15,7 +15,7 @@
         "data_description": {
           "host": "Endereço IP da câmara. Atribua-lhe um endereço fixo no router.",
           "cloud_password": "Palavra-passe da conta TP-Link à qual a câmara está associada, usada para as suas definições.",
-          "username": "Conta de câmara, usada para as transmissões de vídeo e os eventos de deteção.",
+          "username": "Conta de câmara, usada para as transmissões de vídeo e os eventos de deteção. Deixe vazio para um hub ou uma campainha interior.",
           "password": "Palavra-passe da conta de câmara.",
           "control_port": "443 para câmaras e campainhas."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Palavra-passe incorreta. Use a palavra-passe da conta Tapo e verifique se a Compatibilidade com terceiros está ativada.",
       "suspended": "A câmara bloqueia os inícios de sessão durante algum tempo após demasiadas falhas. Tente novamente dentro de alguns minutos.",
-      "cannot_connect": "A câmara não respondeu. Verifique o endereço e se as portas 443, 554 e 2020 estão acessíveis."
+      "cannot_connect": "A câmara não respondeu. Verifique o endereço e se as portas 443, 554 e 2020 estão acessíveis.",
+      "account_required": "Uma câmara precisa da sua conta de câmara."
     },
     "abort": {
       "already_configured": "Esta câmara já está configurada.",
@@ -63,6 +64,7 @@
           "motion_timeout": "Tempo limite de segurança das deteções (s)",
           "rtsp_transport": "Transporte RTSP",
           "extra_ffmpeg_arguments": "Argumentos FFmpeg adicionais para as capturas",
+          "sync_clock": "Manter o relógio certo",
           "sync_recordings": "Guardar uma cópia das gravações",
           "recordings_days": "Dias de gravações guardados",
           "recordings_folder": "Pasta das gravações"
@@ -74,6 +76,7 @@
           "motion_timeout": "Uma deteção sem novidades durante este tempo é desligada. 0 para a manter ativa até a câmara a terminar.",
           "rtsp_transport": "TCP é o mais fiável.",
           "extra_ffmpeg_arguments": "Acrescentados ao comando FFmpeg que tira as capturas.",
+          "sync_clock": "Dá à câmara a hora do Home Assistant de poucas em poucas horas se se desviar. Para câmaras sem internet.",
           "sync_recordings": "Copia cada gravação do cartão SD para o Home Assistant à medida que chega. Desligado: uma gravação é copiada quando é reproduzida.",
           "recordings_days": "As cópias mais antigas são eliminadas; o cartão SD nunca é alterado.",
           "recordings_folder": "Caminho absoluto. Vazio: uma pasta própria nos multimédia do Home Assistant."

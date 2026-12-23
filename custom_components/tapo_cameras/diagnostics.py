@@ -33,6 +33,10 @@ TO_REDACT = {
     "latitude",
     "longitude",
     "bssid",
+    "device_id",
+    "nickname",
+    "mac_list",
+    "text",
 }
 
 
@@ -50,6 +54,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: TapoCon
         "failing": sorted(coordinator.failing),
         "unsupported": sorted(coordinator.unsupported),
         "state": async_redact_data(coordinator.data.raw if coordinator.data else {}, TO_REDACT),
+        "children": [async_redact_data(c.data.raw if c.data else {}, TO_REDACT) for c in coordinator.children],
         "events": _redact_host(coordinator.events.as_dict(), entry.data[CONF_HOST]) if coordinator.events else None,
     }
 
