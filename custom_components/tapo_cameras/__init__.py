@@ -126,8 +126,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: TapoConfigEntry) -> bool
 async def _async_add_children(hass: HomeAssistant, hub: TapoCoordinator) -> None:
     """The cameras behind a hub, each a device of its own; one that doesn't answer is looked for again later."""
     entry = hub.config_entry
-    # Registered first: its cameras' devices point at it.
-    dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **hub.device_info)
 
     async def read(child_id: str) -> TapoCoordinator | None:
         child = TapoCoordinator(hass, entry, TapoChildClient(hass, hub.client, child_id), hub, child_id)
@@ -135,6 +133,12 @@ async def _async_add_children(hass: HomeAssistant, hub: TapoCoordinator) -> None
         return child if child.last_update_success else None
 
     hub.children = [child for child_id in hub.data.child_cameras if (child := await read(child_id)) is not None]
+    if hub.children:
+        registry = dr.async_get(hass)
+        hub_device = registry.async_get_or_create(config_entry_id=entry.entry_id, **hub.device_info)
+        for child in hub.children:
+            device = registry.async_get_or_create(config_entry_id=entry.entry_id, **child.device_info)
+            registry.async_update_device(device.id, via_device_id=hub_device.id)
 
     async def look_again(_now: datetime) -> None:
         known = {child.child_id for child in hub.children}

@@ -259,7 +259,7 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
     def device_info(self) -> DeviceInfo:
         info = self._info
         mac = self.data.mac if self.data else None
-        device = DeviceInfo(
+        return DeviceInfo(
             identifiers={(DOMAIN, self.device_key)},
             connections={(CONNECTION_NETWORK_MAC, mac)} if mac else set(),
             manufacturer="TP-Link",
@@ -268,6 +268,3 @@ class TapoCoordinator(DataUpdateCoordinator[TapoData]):
             sw_version=info.get("sw_version"),
             hw_version=info.get("hw_version"),
         )
-        if self.hub is not None:
-            device["via_device"] = (DOMAIN, self.hub.device_key)
-        return device

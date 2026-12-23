@@ -40,8 +40,13 @@ def _duration(value: float) -> int:
 def _doorbell_name(coordinator: TapoCoordinator, mac: str) -> str:
     """The name of the paired doorbell when Home Assistant knows it, its MAC address otherwise."""
     address = dr.format_mac(mac)
-    device = dr.async_get(coordinator.hass).async_get_device(connections={(dr.CONNECTION_NETWORK_MAC, address)})
-    return (device.name_by_user or device.name if device else None) or address
+    registry = dr.async_get(coordinator.hass)
+    connections = {(dr.CONNECTION_NETWORK_MAC, address)}
+    if hasattr(registry, "async_get_devices"):
+        devices = registry.async_get_devices(connections=connections)
+    else:  # older Home Assistant
+        devices = [registry.async_get_device(connections=connections)]
+    return next((name for d in devices if d and (name := d.name_by_user or d.name)), address)
 
 
 class _DoorbellSetting(TapoEntity):
