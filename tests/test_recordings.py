@@ -137,6 +137,29 @@ async def test_play_errors(hass: HomeAssistant, loaded: MockConfigEntry, hass_cl
     assert (await (await hass_client_no_auth()).get(f"{url}{NOON}-{NOON + 60}.mp4")).status == HTTPStatus.UNAUTHORIZED
 
 
+async def test_only_listed_recordings(hass: HomeAssistant, loaded: MockConfigEntry, hass_client) -> None:
+    """A range that is no recording of the camera is not asked to it."""
+    client = await hass_client()
+    for name in (f"{NOON - 80000}-{NOON + 100}", f"{NOON}-{NOON + 61}", "1-2", "9999999998-9999999999"):
+        response = await client.get(f"/api/{DOMAIN}/recordings/{loaded.entry_id}/{name}.mp4")
+        assert response.status == HTTPStatus.NOT_FOUND, name
+    assert FakeDownloader.asked == []
+
+
+async def test_private_temporary_folder(hass: HomeAssistant, loaded: MockConfigEntry, tmp_path: Path) -> None:
+    temp = tmp_path / "tmp" / DOMAIN
+    temp.mkdir(parents=True, mode=0o755)
+    await loaded.runtime_data.recordings.async_file(Recording(NOON, NOON + 60))
+    assert temp.stat().st_mode & 0o777 == 0o700
+    # Someone else's folder, or a link to one, is not used.
+    with patch.object(module.os, "getuid", return_value=-1), pytest.raises(PermissionError):
+        await loaded.runtime_data.recordings.async_file(Recording(NOON, NOON + 60))
+    temp.rename(tmp_path / "elsewhere")
+    temp.symlink_to(tmp_path / "elsewhere")
+    with pytest.raises(PermissionError):
+        await loaded.runtime_data.recordings.async_file(Recording(NOON, NOON + 60))
+
+
 async def test_sync(hass: HomeAssistant, camera: FakeCamera, entry: MockConfigEntry, recordings: Path) -> None:
     folder = recordings / "media" / DOMAIN / "living_room"
     old = folder / "2026-12-01"

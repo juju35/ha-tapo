@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 - 2026-12-23
+
+### Fixes
+- **Security**: only the recordings the camera lists can be played. Any signed-in user could ask for a made-up one, up to 24 hours long, and fill the disk.
+- **Security**: the recordings kept after being played are in a folder only Home Assistant can read; on a shared machine, its other accounts could read them.
+
 ## 1.6.0 - 2026-12-23
 
 ### Features
