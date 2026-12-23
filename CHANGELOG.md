@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 - 2026-12-23
 
 ### Features
 - **Recordings of the SD card** in the media browser, by camera and by day: a recording is copied from the camera when it is played, fast and with its sound, then served from Home Assistant.
