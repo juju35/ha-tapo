@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- The next major version of the ONVIF library waits for a version of the integration tested with it.
+
 ## 1.5.0 - 2026-12-13
 
 ### Features
