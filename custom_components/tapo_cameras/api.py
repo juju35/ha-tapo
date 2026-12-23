@@ -17,7 +17,7 @@ from typing import Any, TypeVar
 from homeassistant.core import HomeAssistant
 from pytapo import Tapo
 
-from .const import CONTROL_USER, EXTRA_REQUESTS, RECONNECT_BACKOFF, REQUEST_TIMEOUT
+from .const import CONTROL_USER, EXTRA_REQUESTS, RECONNECT_BACKOFF, REQUEST_TIMEOUT, TYPE_CHIME
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ class TapoClient:
     def is_klap(self) -> bool:
         return bool(self._tapo and self._tapo.isKLAP)
 
-    def _create(self) -> Tapo:
+    def create(self, **options: Any) -> Tapo:
         return Tapo(
             self.host,
             CONTROL_USER,
@@ -108,6 +108,7 @@ class TapoClient:
             retryStok=True,
             printWarnInformation=False,
             hass=self._hass,
+            **options,
         )
 
     async def _async_connect(self) -> Tapo:
@@ -115,7 +116,7 @@ class TapoClient:
         if (wait := self._next_attempt - loop.time()) > 0:
             raise TapoConnectionError(f"Waiting {wait:.0f} s before connecting to {self.host} again")
         try:
-            tapo = await asyncio.wait_for(self._hass.async_add_executor_job(self._create), REQUEST_TIMEOUT * 2)
+            tapo = await asyncio.wait_for(self._hass.async_add_executor_job(self.create), REQUEST_TIMEOUT * 2)
         except Exception as err:
             error = classify(err)
             if isinstance(error, TapoSuspendedError):
@@ -182,7 +183,7 @@ class TapoClient:
                 # Some firmwares answer the batch with invalid JSON because of one method.
                 _LOGGER.debug("Batched request to %s failed, retrying without %s", self.host, _FRAGILE_METHODS)
                 state = tapo.getMost(omit_methods=sorted({*omit_methods, *_FRAGILE_METHODS}))
-            if isinstance(state, dict):
+            if isinstance(state, dict) and tapo.deviceType != TYPE_CHIME:
                 state.update(self._get_extra(tapo, omit))
             return state
 
@@ -212,3 +213,32 @@ class TapoClient:
     async def async_close(self) -> None:
         async with self._lock:
             await self._async_drop()
+
+
+class TapoChildClient(TapoClient):
+    """A camera behind a hub: its requests go through the hub's session and queue."""
+
+    def __init__(self, hass: HomeAssistant, hub: TapoClient, child_id: str) -> None:
+        super().__init__(hass, hub.host, "", 0)
+        self._hub = hub
+        self._child_id = child_id
+        # The hub's session the child was created on: made again when the hub logs in again.
+        self._session: Tapo | None = None
+
+    @property
+    def is_klap(self) -> bool:
+        return self._hub.is_klap
+
+    def _child(self, session: Tapo) -> Tapo:
+        if self._tapo is None or self._session is not session:
+            self._tapo = self._hub.create(childID=self._child_id, transport=session.transport)
+            self._session = session
+            self.logins += 1
+        return self._tapo
+
+    async def async_call(self, func: Callable[[Tapo], T], *, reconnect: bool = True) -> T:
+        return await self._hub.async_call(lambda session: func(self._child(session)), reconnect=reconnect)
+
+    async def async_close(self) -> None:
+        """Nothing to close: the session is the hub's."""
+        self._tapo = self._session = None

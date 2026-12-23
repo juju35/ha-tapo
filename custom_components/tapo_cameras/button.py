@@ -13,6 +13,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from pytapo import Tapo
 
 from . import TapoConfigEntry
+from .chime import chime_buttons
+from .clock import async_sync_clock
 from .coordinator import TapoCoordinator
 from .entity import TapoEntity
 from .model import TapoData
@@ -38,7 +40,7 @@ BUTTONS: tuple[TapoButtonDescription, ...] = (
         device_class=ButtonDeviceClass.RESTART,
         entity_category=EntityCategory.CONFIG,
         press=lambda tapo, _angle: tapo.reboot(),
-        supported_fn=lambda data: True,
+        supported_fn=lambda data: not data.chime_sounds,
     ),
     TapoButtonDescription(
         key="move_up",
@@ -65,6 +67,24 @@ BUTTONS: tuple[TapoButtonDescription, ...] = (
         supported_fn=lambda data: data.ptz,
     ),
     TapoButtonDescription(
+        key="patrol_horizontal",
+        translation_key="patrol_horizontal",
+        press=lambda tapo, _angle: tapo.setCruise(True, "x"),
+        supported_fn=lambda data: data.ptz,
+    ),
+    TapoButtonDescription(
+        key="patrol_vertical",
+        translation_key="patrol_vertical",
+        press=lambda tapo, _angle: tapo.setCruise(True, "y"),
+        supported_fn=lambda data: data.ptz,
+    ),
+    TapoButtonDescription(
+        key="patrol_stop",
+        translation_key="patrol_stop",
+        press=lambda tapo, _angle: tapo.setCruise(False),
+        supported_fn=lambda data: data.ptz,
+    ),
+    TapoButtonDescription(
         key="calibrate",
         translation_key="calibrate",
         entity_category=EntityCategory.CONFIG,
@@ -83,6 +103,11 @@ BUTTONS: tuple[TapoButtonDescription, ...] = (
 )
 
 
+SYNC_CLOCK = ButtonEntityDescription(
+    key="sync_clock", translation_key="sync_clock", entity_category=EntityCategory.CONFIG
+)
+
+
 class TapoButton(TapoEntity, ButtonEntity):
     entity_description: TapoButtonDescription
 
@@ -95,8 +120,20 @@ class TapoButton(TapoEntity, ButtonEntity):
         await self.coordinator.async_command(lambda tapo: press(tapo, angle), retry=False)
 
 
+class TapoSyncClockButton(TapoEntity, ButtonEntity):
+    """Gives the camera Home Assistant's time, for the cameras without internet."""
+
+    async def async_press(self) -> None:
+        await async_sync_clock(self.coordinator)
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data
-    async_add_entities(TapoButton(coordinator, d) for d in BUTTONS if d.supported_fn(coordinator.data))
+    entities: list[ButtonEntity] = []
+    for coordinator in entry.runtime_data.devices:
+        entities += [TapoButton(coordinator, d) for d in BUTTONS if d.supported_fn(coordinator.data)]
+        entities += chime_buttons(coordinator)
+        if coordinator.has_video:
+            entities.append(TapoSyncClockButton(coordinator, SYNC_CLOCK))
+    async_add_entities(entities)

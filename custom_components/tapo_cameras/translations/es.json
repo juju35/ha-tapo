@@ -15,7 +15,7 @@
         "data_description": {
           "host": "Dirección IP de la cámara. Asígnale una dirección fija en tu router.",
           "cloud_password": "Contraseña de la cuenta TP-Link a la que está añadida la cámara, usada para sus ajustes.",
-          "username": "Cuenta de cámara, usada para las transmisiones de vídeo y los eventos de detección.",
+          "username": "Cuenta de cámara, usada para las transmisiones de vídeo y los eventos de detección. Déjelo vacío para un hub o un timbre interior.",
           "password": "Contraseña de la cuenta de cámara.",
           "control_port": "443 para cámaras y timbres."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Contraseña incorrecta. Usa la contraseña de la cuenta Tapo y comprueba que la Compatibilidad con terceros está activada.",
       "suspended": "La cámara bloquea los inicios de sesión durante un tiempo tras demasiados fallos. Vuelve a intentarlo en unos minutos.",
-      "cannot_connect": "La cámara no respondió. Comprueba su dirección y que los puertos 443, 554 y 2020 son accesibles."
+      "cannot_connect": "La cámara no respondió. Comprueba su dirección y que los puertos 443, 554 y 2020 son accesibles.",
+      "account_required": "Una cámara necesita su cuenta de cámara."
     },
     "abort": {
       "already_configured": "Esta cámara ya está configurada.",
@@ -62,7 +63,11 @@
           "detection_hold": "Tiempo de mantenimiento de las detecciones (s)",
           "motion_timeout": "Tiempo de seguridad de las detecciones (s)",
           "rtsp_transport": "Transporte RTSP",
-          "extra_ffmpeg_arguments": "Argumentos adicionales de FFmpeg para las capturas"
+          "extra_ffmpeg_arguments": "Argumentos adicionales de FFmpeg para las capturas",
+          "sync_clock": "Mantener el reloj en hora",
+          "sync_recordings": "Guardar una copia de las grabaciones",
+          "recordings_days": "Días de grabaciones guardados",
+          "recordings_folder": "Carpeta de las grabaciones"
         },
         "data_description": {
           "scan_interval": "Frecuencia de lectura de los ajustes. La cámara envía las detecciones sea cual sea este intervalo.",
@@ -70,9 +75,16 @@
           "detection_hold": "Una detección sigue activa este tiempo después de que la cámara la termine, para que no se apague y encienda cada pocos segundos mientras algo se mueve. 0 para seguir a la cámara.",
           "motion_timeout": "Una detección sin novedades durante este tiempo se desactiva. 0 para mantenerla activa hasta que la cámara la termine.",
           "rtsp_transport": "TCP es el más fiable.",
-          "extra_ffmpeg_arguments": "Se añaden al comando de FFmpeg que toma las capturas."
+          "extra_ffmpeg_arguments": "Se añaden al comando de FFmpeg que toma las capturas.",
+          "sync_clock": "Da a la cámara la hora de Home Assistant cada pocas horas si se desvía. Para cámaras sin internet.",
+          "sync_recordings": "Copia cada grabación de la tarjeta SD en Home Assistant a medida que llega. Desactivado: una grabación se copia al reproducirla.",
+          "recordings_days": "Las copias más antiguas se eliminan; la tarjeta SD nunca se toca.",
+          "recordings_folder": "Ruta absoluta. Vacío: una carpeta propia en los medios de Home Assistant."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant no puede escribir en esta carpeta: use una carpeta de medios o permítala en la configuración."
     }
   },
   "selector": {
@@ -100,6 +112,12 @@
     },
     "command_failed": {
       "message": "La cámara {host} rechazó el cambio: {error}"
+    },
+    "recording_not_found": {
+      "message": "No se encontró esta grabación."
+    },
+    "recordings_failed": {
+      "message": "No se pudieron leer las grabaciones de {name}: {error}"
     }
   },
   "services": {

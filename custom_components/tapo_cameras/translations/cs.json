@@ -15,7 +15,7 @@
         "data_description": {
           "host": "IP adresa kamery. Přidělte jí v routeru pevnou adresu.",
           "cloud_password": "Heslo účtu TP-Link, do kterého je kamera přidána, používané pro její nastavení.",
-          "username": "Účet kamery, používaný pro video streamy a události detekce.",
+          "username": "Účet kamery, používaný pro video streamy a události detekce. Pro hub nebo zvonkohru nechte prázdné.",
           "password": "Heslo účtu kamery.",
           "control_port": "443 pro kamery a zvonky."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Nesprávné heslo. Použijte heslo účtu Tapo a ověřte, že je Kompatibilita s aplikacemi třetích stran zapnutá.",
       "suspended": "Kamera po příliš mnoha neúspěšných pokusech na chvíli blokuje přihlášení. Zkuste to znovu za několik minut.",
-      "cannot_connect": "Kamera neodpověděla. Zkontrolujte její adresu a dostupnost portů 443, 554 a 2020."
+      "cannot_connect": "Kamera neodpověděla. Zkontrolujte její adresu a dostupnost portů 443, 554 a 2020.",
+      "account_required": "Kamera potřebuje svůj účet kamery."
     },
     "abort": {
       "already_configured": "Tato kamera je již nastavena.",
@@ -62,7 +63,11 @@
           "detection_hold": "Doba podržení detekcí (s)",
           "motion_timeout": "Bezpečnostní časový limit detekcí (s)",
           "rtsp_transport": "Přenos RTSP",
-          "extra_ffmpeg_arguments": "Další argumenty FFmpeg pro snímky"
+          "extra_ffmpeg_arguments": "Další argumenty FFmpeg pro snímky",
+          "sync_clock": "Udržovat přesný čas",
+          "sync_recordings": "Uchovávat kopii záznamů",
+          "recordings_days": "Počet dní uchování záznamů",
+          "recordings_folder": "Složka záznamů"
         },
         "data_description": {
           "scan_interval": "Jak často se čtou nastavení. Detekce posílá kamera bez ohledu na tento interval.",
@@ -70,9 +75,16 @@
           "detection_hold": "Detekce zůstane aktivní tuto dobu poté, co ji kamera ukončí, aby se nevypínala a nezapínala každých pár sekund, dokud se něco hýbe. 0 pro sledování kamery.",
           "motion_timeout": "Detekce bez nových zpráv po tuto dobu se vypne. 0 = ponechat aktivní, dokud ji kamera neukončí.",
           "rtsp_transport": "TCP je nejspolehlivější.",
-          "extra_ffmpeg_arguments": "Přidají se k příkazu FFmpeg, který pořizuje snímky."
+          "extra_ffmpeg_arguments": "Přidají se k příkazu FFmpeg, který pořizuje snímky.",
+          "sync_clock": "Každých pár hodin předá kameře čas z Home Assistantu, pokud se rozchází. Pro kamery bez internetu.",
+          "sync_recordings": "Průběžně kopíruje každý záznam z SD karty do Home Assistantu. Vypnuto: záznam se zkopíruje při přehrávání.",
+          "recordings_days": "Starší kopie se mažou; SD karta zůstává nedotčená.",
+          "recordings_folder": "Absolutní cesta. Prázdné: vlastní složka v médiích Home Assistantu."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant nemůže do této složky zapisovat: použijte složku médií nebo ji povolte v konfiguraci."
     }
   },
   "selector": {
@@ -100,6 +112,12 @@
     },
     "command_failed": {
       "message": "Kamera {host} odmítla změnu: {error}"
+    },
+    "recording_not_found": {
+      "message": "Tento záznam nebyl nalezen."
+    },
+    "recordings_failed": {
+      "message": "Záznamy kamery {name} nelze přečíst: {error}"
     }
   },
   "services": {

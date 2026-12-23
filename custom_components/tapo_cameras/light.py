@@ -139,8 +139,9 @@ class TapoNightLight(TapoLight):
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data
-    entities: list[TapoLight] = [TapoLight(coordinator, d) for d in LIGHTS if d.supported(coordinator.data)]
-    if NIGHT_LIGHT.supported(coordinator.data):
-        entities.append(TapoNightLight(coordinator, NIGHT_LIGHT))
+    entities: list[TapoLight] = []
+    for coordinator in entry.runtime_data.devices:
+        entities += [TapoLight(coordinator, d) for d in LIGHTS if d.supported(coordinator.data)]
+        if NIGHT_LIGHT.supported(coordinator.data):
+            entities.append(TapoNightLight(coordinator, NIGHT_LIGHT))
     async_add_entities(entities)

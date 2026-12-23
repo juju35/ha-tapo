@@ -107,7 +107,7 @@ def parse_message(message: Any) -> list[tuple[str, bool]]:
     return found
 
 
-def _onvif_class() -> Any:
+def onvif_class() -> Any:
     """The ONVIF client class, imported in the executor: the import reads package metadata, lists the
     WSDL files and loads the system certificates, all blocking calls. Building it needs the event
     loop (its HTTP sessions), so that part stays in the loop."""
@@ -252,7 +252,7 @@ class OnvifEvents:
         await asyncio.sleep(delay)
 
     async def _subscribe(self) -> tuple[Any, Any]:
-        onvif_camera = await self._hass.async_add_executor_job(_onvif_class)
+        onvif_camera = await self._hass.async_add_executor_job(onvif_class)
         camera = onvif_camera(self.host, self._port, self._username, self._password)
         try:
             await camera.update_xaddrs()

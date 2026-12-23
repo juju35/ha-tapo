@@ -12,7 +12,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import SIGNAL_STRENGTH_DECIBELS_MILLIWATT, EntityCategory, UnitOfInformation
+from homeassistant.const import PERCENTAGE, SIGNAL_STRENGTH_DECIBELS_MILLIWATT, EntityCategory, UnitOfInformation
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -28,6 +28,13 @@ def _rssi(data: TapoData) -> int | None:
     try:
         return int(value)
     except (TypeError, ValueError):
+        return None
+
+
+def _battery(data: TapoData) -> int | None:
+    try:
+        return int(data.basic_info["battery_percent"])
+    except (KeyError, TypeError, ValueError):
         return None
 
 
@@ -56,6 +63,15 @@ SENSORS: tuple[TapoSensorDescription, ...] = (
         native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_rssi,
+    ),
+    TapoSensorDescription(
+        key="battery",
+        translation_key="battery",
+        device_class=SensorDeviceClass.BATTERY,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_battery,
     ),
     TapoSensorDescription(
         key="ssid",
@@ -124,5 +140,9 @@ class TapoSensor(TapoEntity, SensorEntity):
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data
-    async_add_entities(TapoSensor(coordinator, d) for d in SENSORS if d.value_fn(coordinator.data) is not None)
+    async_add_entities(
+        TapoSensor(coordinator, d)
+        for coordinator in entry.runtime_data.devices
+        for d in SENSORS
+        if d.value_fn(coordinator.data) is not None
+    )

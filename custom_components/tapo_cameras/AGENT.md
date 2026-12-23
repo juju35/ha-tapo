@@ -16,7 +16,14 @@ custom_components/tapo_cameras/
 ├── camera.py        # One entity (name None), always is_on (HA serves nothing for an off camera); privacy mode: no STREAM feature, stream stopped, stream_source None, privacy.jpg as still; use_stream_for_stills only with the stream integration loaded, else ffmpeg snapshots single-flight + SNAPSHOT_CACHE; rtsp://user:pass@host:554/stream1|stream2 by coordinator.stream_quality, switched with stream.update_source on change; on/off = privacy; snapshots via ffmpeg, use_stream_for_stills
 ├── binary_sensor.py # Detections from events (DETECTIONS: device class + request telling support), created at setup; new keys seen in events get a sensor; event_subscription connectivity sensor
 ├── switch.py / select.py / number.py / button.py / light.py / siren.py / sensor.py / update.py  # Descriptions with method/path + pytapo setter
-├── config_flow.py   # user (host, cloud_password, camera account, control_port), dhcp, reauth_confirm, reconfigure (abort wrong_camera on another MAC); options (scan_interval, onvif_events, detection_hold, motion_timeout, rtsp_transport, extra_ffmpeg_arguments) with OptionsFlowWithReload
+├── recordings.py    # Recordings (one per device, coordinator.recordings; key = entry id, plus ".<child id>" behind a hub): lists through client.async_call, copies with pytapo's Downloader under one lock per camera (what it asks the control API is asked beforehand in _prepare, through the queue), written in a hidden directory then moved; cache in the temp folder (_trim, RECORDINGS_CACHE_LIMIT) or, with sync_recordings, <folder>/<camera>/<day>/ (async_sync background task, _purge deletes its own files only); RecordingView serves the MP4
+├── osd.py           # Text on the image: the camera wants every part at once, set_osd reads them (getOsd) before writing
+├── clock.py         # Time zone (ZONES, the ones the cameras know) and clock: set through ONVIF, read back through the control API, set again with the difference when the firmware shifts it; async_keep_clock background task (sync_clock option)
+├── chime.py         # Entities of a chime (SMART.TAPOCHIME): per paired doorbell, and the play button; added by each platform
+├── text.py          # Text of the image
+├── media_source.py  # Media source: cameras → days → recordings; titles "2026-12-23" and "10:15:00 - 10:16:02" are read by ha-camera's timeline, don't change them
+├── alarm.py         # Automatic alarm: set_alarm reads the settings it doesn't change, the camera wants them all
+├── config_flow.py   # user (host, cloud_password, camera account, control_port), dhcp, reauth_confirm, reconfigure (abort wrong_camera on another MAC); options (scan_interval, onvif_events, detection_hold, motion_timeout, rtsp_transport, extra_ffmpeg_arguments, sync_recordings, recordings_days, recordings_folder) with OptionsFlowWithReload
 ├── diagnostics.py   # Entry, raw state and events, redacted
 └── const.py / manifest.json / services.yaml / icons.json / translations/*.json / brand/
 ```
@@ -33,3 +40,7 @@ Bump `version` in manifest.json and `VERSION` in const.py, add the CHANGELOG.md 
 
 ## Tests
 `pip install -r requirements_test.txt && pytest`. The library is replaced by `FakeCamera` (tests/conftest.py, state from tests/fixtures/c225.json); ONVIF is blocked by the autouse `no_onvif` fixture and faked in tests/test_events.py. CI also runs the suite on HA 2025.8.0 (minimum in hacs.json). `no_deprecated_calls` fails a test on any deprecation report naming the integration.
+
+Hubs: the entry's coordinator is the hub's; each camera behind it has its own TapoCoordinator (`hub.children`) on a
+TapoChildClient, which runs its requests in the hub's queue and session. Platforms loop over `entry.runtime_data.devices`;
+a stream, ONVIF events and the clock need `coordinator.has_video` (not a hub, a chime or a camera behind a hub).

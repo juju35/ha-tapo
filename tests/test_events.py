@@ -423,7 +423,7 @@ async def test_onvif_client_imported_in_executor_built_in_loop(hass: HomeAssista
         return ONVIFCamera
 
     with (
-        patch("custom_components.tapo_cameras.events._onvif_class", import_class),
+        patch("custom_components.tapo_cameras.events.onvif_class", import_class),
         patch.object(ONVIFCamera, "update_xaddrs", AsyncMock()),
         patch.object(ONVIFCamera, "create_pullpoint_manager", AsyncMock(return_value="manager")),
     ):

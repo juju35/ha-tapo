@@ -15,7 +15,7 @@
         "data_description": {
           "host": "Kameras IP adrese. Piešķiriet tai fiksētu adresi maršrutētājā.",
           "cloud_password": "TP-Link konta, kuram pievienota kamera, parole, ko izmanto tās iestatījumiem.",
-          "username": "Kameras konts, ko izmanto video straumēm un noteikšanas notikumiem.",
+          "username": "Kameras konts, ko izmanto video straumēm un noteikšanas notikumiem. Centrmezglam vai iekštelpu zvanam atstājiet tukšu.",
           "password": "Kameras konta parole.",
           "control_port": "443 kamerām un durvju zvaniem."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Nepareiza parole. Izmantojiet Tapo konta paroli un pārbaudiet, vai Trešo pušu saderība ir ieslēgta.",
       "suspended": "Pēc pārāk daudzām neveiksmēm kamera kādu laiku bloķē pierakstīšanos. Mēģiniet vēlreiz pēc dažām minūtēm.",
-      "cannot_connect": "Kamera neatbildēja. Pārbaudiet tās adresi un vai porti 443, 554 un 2020 ir sasniedzami."
+      "cannot_connect": "Kamera neatbildēja. Pārbaudiet tās adresi un vai porti 443, 554 un 2020 ir sasniedzami.",
+      "account_required": "Kamerai vajadzīgs tās kameras konts."
     },
     "abort": {
       "already_configured": "Šī kamera jau ir konfigurēta.",
@@ -62,7 +63,11 @@
           "detection_hold": "Noteikšanu aiztures laiks (s)",
           "motion_timeout": "Noteikšanu drošības noildze (s)",
           "rtsp_transport": "RTSP transports",
-          "extra_ffmpeg_arguments": "Papildu FFmpeg argumenti momentuzņēmumiem"
+          "extra_ffmpeg_arguments": "Papildu FFmpeg argumenti momentuzņēmumiem",
+          "sync_clock": "Uzturēt pareizu laiku",
+          "sync_recordings": "Glabāt ierakstu kopiju",
+          "recordings_days": "Ierakstu glabāšanas dienas",
+          "recordings_folder": "Ierakstu mape"
         },
         "data_description": {
           "scan_interval": "Cik bieži tiek nolasīti iestatījumi. Noteikšanas sūta kamera neatkarīgi no šī intervāla.",
@@ -70,9 +75,16 @@
           "detection_hold": "Noteikšana paliek aktīva tik ilgi pēc tam, kad kamera to beigusi, lai tā neizslēgtos un neieslēgtos ik pēc dažām sekundēm, kamēr kaut kas kustas. 0, lai sekotu kamerai.",
           "motion_timeout": "Noteikšana bez jaunumiem tik ilgi tiek izslēgta. 0, lai tā paliktu aktīva, līdz kamera to beidz.",
           "rtsp_transport": "TCP ir visuzticamākais.",
-          "extra_ffmpeg_arguments": "Tiek pievienoti FFmpeg komandai, kas uzņem momentuzņēmumus."
+          "extra_ffmpeg_arguments": "Tiek pievienoti FFmpeg komandai, kas uzņem momentuzņēmumus.",
+          "sync_clock": "Ik pēc dažām stundām nodod kamerai Home Assistant laiku, ja tas atšķiras. Kamerām bez interneta.",
+          "sync_recordings": "Nepārtraukti kopē katru SD kartes ierakstu uz Home Assistant. Izslēgts: ieraksts tiek kopēts, kad to atskaņo.",
+          "recordings_days": "Vecākas kopijas tiek dzēstas; SD karte netiek mainīta.",
+          "recordings_folder": "Absolūtais ceļš. Tukšs: atsevišķa mape Home Assistant multividē."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant nevar rakstīt šajā mapē: izmantojiet multivides mapi vai atļaujiet to konfigurācijā."
     }
   },
   "selector": {
@@ -100,6 +112,12 @@
     },
     "command_failed": {
       "message": "Kamera {host} noraidīja izmaiņas: {error}"
+    },
+    "recording_not_found": {
+      "message": "Šis ieraksts nav atrasts."
+    },
+    "recordings_failed": {
+      "message": "{name} ierakstus neizdevās nolasīt: {error}"
     }
   },
   "services": {

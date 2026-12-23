@@ -39,8 +39,7 @@ class TapoEntity(CoordinatorEntity[TapoCoordinator]):
     def __init__(self, coordinator: TapoCoordinator, description: EntityDescription, key: str | None = None) -> None:
         super().__init__(coordinator)
         self.entity_description = description
-        base = coordinator.config_entry.unique_id or coordinator.config_entry.entry_id
-        self._attr_unique_id = f"{base}_{key or description.key}"
+        self._attr_unique_id = f"{coordinator.device_key}_{key or description.key}"
         self._attr_device_info = coordinator.device_info
 
     @property

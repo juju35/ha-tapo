@@ -65,6 +65,21 @@
       },
       "format_sd_card": {
         "default": "mdi:sd"
+      },
+      "patrol_horizontal": {
+        "default": "mdi:arrow-left-right"
+      },
+      "patrol_vertical": {
+        "default": "mdi:arrow-up-down"
+      },
+      "patrol_stop": {
+        "default": "mdi:stop"
+      },
+      "sync_clock": {
+        "default": "mdi:clock-check-outline"
+      },
+      "chime_play": {
+        "default": "mdi:play"
       }
     },
     "light": {
@@ -97,6 +112,33 @@
       },
       "move_angle": {
         "default": "mdi:angle-acute"
+      },
+      "spotlight_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "floodlight_intensity": {
+        "default": "mdi:brightness-6"
+      },
+      "alarm_duration": {
+        "default": "mdi:timer-alert-outline"
+      },
+      "siren_volume": {
+        "default": "mdi:volume-high"
+      },
+      "siren_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "chime_volume": {
+        "default": "mdi:volume-high"
+      },
+      "chime_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "chime_play_volume": {
+        "default": "mdi:volume-high"
+      },
+      "chime_play_duration": {
+        "default": "mdi:timer-outline"
       }
     },
     "select": {
@@ -156,6 +198,27 @@
       },
       "caregiver_detection": {
         "default": "mdi:human-female-boy"
+      },
+      "alarm_mode": {
+        "default": "mdi:alarm-light-outline"
+      },
+      "alarm_volume": {
+        "default": "mdi:volume-high"
+      },
+      "quick_response": {
+        "default": "mdi:message-reply-text-outline"
+      },
+      "timezone": {
+        "default": "mdi:map-clock-outline"
+      },
+      "siren_sound": {
+        "default": "mdi:bullhorn-outline"
+      },
+      "chime_sound": {
+        "default": "mdi:music-note"
+      },
+      "chime_play_sound": {
+        "default": "mdi:music-note"
       }
     },
     "sensor": {
@@ -261,6 +324,44 @@
       },
       "face_cover_detection": {
         "default": "mdi:emoticon-sick-outline"
+      },
+      "automatic_alarm": {
+        "default": "mdi:alarm-light-outline"
+      },
+      "media_encryption": {
+        "default": "mdi:lock-outline"
+      },
+      "hdr": {
+        "default": "mdi:hdr"
+      },
+      "floodlight_on_detection": {
+        "default": "mdi:light-flood-down"
+      },
+      "pir_detection": {
+        "default": "mdi:motion-sensor"
+      },
+      "date_on_image": {
+        "default": "mdi:calendar"
+      },
+      "weekday_on_image": {
+        "default": "mdi:calendar-week"
+      },
+      "logo_on_image": {
+        "default": "mdi:watermark"
+      },
+      "doorbell_ring": {
+        "default": "mdi:doorbell"
+      },
+      "chime_ring": {
+        "default": "mdi:bell-ring-outline"
+      },
+      "chime_ringtone": {
+        "default": "mdi:bell-ring"
+      }
+    },
+    "text": {
+      "image_text": {
+        "default": "mdi:format-text"
       }
     }
   },

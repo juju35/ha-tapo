@@ -103,21 +103,24 @@ def test_every_translation_key_is_used() -> None:
         sensor,
         siren,
         switch,
+        text,
         update,
     )
 
     english = json.loads((TRANSLATIONS / "en.json").read_text(encoding="utf-8"))["entity"]
     used = {
         "binary_sensor": {*binary_sensor.DETECTIONS, "detection", binary_sensor.SUBSCRIPTION.translation_key},
-        "button": {d.translation_key for d in button.BUTTONS},
+        "button": {d.translation_key for d in (*button.BUTTONS, button.SYNC_CLOCK)} | {"chime_play"},
         "light": {d.translation_key for d in light.LIGHTS} | {light.NIGHT_LIGHT.translation_key},
-        "number": {d.translation_key for d in number.NUMBERS} | {number.MOVE_ANGLE.translation_key},
-        "select": {
-            d.translation_key for d in (*select.DETECTIONS, *select.MODES, select.PRESET, select.STREAM_QUALITY)
-        },
+        "number": {d.translation_key for d in (*number.NUMBERS, *number.HUB_NUMBERS, number.MOVE_ANGLE)}
+        | {"chime_volume", "chime_duration", "chime_play_volume", "chime_play_duration"},
+        "select": {d.translation_key for d in (*select.DETECTIONS, *select.MODES, select.PRESET, select.STREAM_QUALITY)}
+        | {"quick_response", "timezone", "siren_sound", "chime_sound", "chime_play_sound"},
         "sensor": {d.translation_key for d in sensor.SENSORS},
         "siren": {siren.SIREN.translation_key},
-        "switch": {d.translation_key for d in switch.SWITCHES} | {"smart_track", "alarm_trigger"},
+        "switch": {d.translation_key for d in (*switch.SWITCHES, *switch.DOORBELL_SWITCHES)}
+        | {*switch.IMAGE_PARTS, "smart_track", "alarm_trigger", "chime_ringtone"},
+        "text": {text.IMAGE_TEXT.translation_key},
         "update": {update.FIRMWARE.translation_key},
     }
     assert {platform: set(keys) for platform, keys in english.items()} == used

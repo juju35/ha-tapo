@@ -15,7 +15,7 @@
         "data_description": {
           "host": "IP-Adresse der Kamera. Vergib ihr im Router eine feste Adresse.",
           "cloud_password": "Passwort des TP-Link-Kontos, dem die Kamera hinzugefügt ist, für ihre Einstellungen.",
-          "username": "Kamerakonto, für die Videostreams und die Erkennungsereignisse.",
+          "username": "Kamerakonto, für die Videostreams und die Erkennungsereignisse. Für einen Hub oder einen Gong leer lassen.",
           "password": "Passwort des Kamerakontos.",
           "control_port": "443 für Kameras und Türklingeln."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Falsches Passwort. Verwende das Passwort des Tapo-Kontos und prüfe, ob die Drittanbieter-Kompatibilität aktiviert ist.",
       "suspended": "Die Kamera sperrt Anmeldungen nach zu vielen Fehlversuchen für eine Weile. Versuche es in einigen Minuten erneut.",
-      "cannot_connect": "Die Kamera hat nicht geantwortet. Prüfe ihre Adresse und ob die Ports 443, 554 und 2020 erreichbar sind."
+      "cannot_connect": "Die Kamera hat nicht geantwortet. Prüfe ihre Adresse und ob die Ports 443, 554 und 2020 erreichbar sind.",
+      "account_required": "Eine Kamera braucht ihr Kamerakonto."
     },
     "abort": {
       "already_configured": "Diese Kamera ist bereits eingerichtet.",
@@ -62,7 +63,11 @@
           "detection_hold": "Haltezeit der Erkennungen (s)",
           "motion_timeout": "Sicherheitszeitlimit der Erkennungen (s)",
           "rtsp_transport": "RTSP-Transport",
-          "extra_ffmpeg_arguments": "Zusätzliche FFmpeg-Argumente für Schnappschüsse"
+          "extra_ffmpeg_arguments": "Zusätzliche FFmpeg-Argumente für Schnappschüsse",
+          "sync_clock": "Uhr richtig halten",
+          "sync_recordings": "Kopie der Aufnahmen behalten",
+          "recordings_days": "Aufbewahrte Tage",
+          "recordings_folder": "Ordner der Aufnahmen"
         },
         "data_description": {
           "scan_interval": "Wie oft die Einstellungen gelesen werden. Erkennungen sendet die Kamera unabhängig von diesem Intervall.",
@@ -70,9 +75,16 @@
           "detection_hold": "Eine Erkennung bleibt so lange aktiv, nachdem die Kamera sie beendet hat, damit sie sich bei Bewegung nicht alle paar Sekunden aus- und wieder einschaltet. 0, um der Kamera zu folgen.",
           "motion_timeout": "Eine Erkennung ohne Neuigkeiten seit dieser Zeit wird ausgeschaltet. 0, um sie aktiv zu lassen, bis die Kamera sie beendet.",
           "rtsp_transport": "TCP ist am zuverlässigsten.",
-          "extra_ffmpeg_arguments": "Werden an den FFmpeg-Befehl für Schnappschüsse angehängt."
+          "extra_ffmpeg_arguments": "Werden an den FFmpeg-Befehl für Schnappschüsse angehängt.",
+          "sync_clock": "Gibt der Kamera alle paar Stunden die Zeit von Home Assistant, wenn sie abweicht. Für Kameras ohne Internet.",
+          "sync_recordings": "Kopiert jede Aufnahme der SD-Karte fortlaufend zu Home Assistant. Aus: Eine Aufnahme wird beim Abspielen kopiert.",
+          "recordings_days": "Ältere Kopien werden gelöscht; die SD-Karte bleibt unberührt.",
+          "recordings_folder": "Absoluter Pfad. Leer: ein eigener Ordner in den Medien von Home Assistant."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant kann nicht in diesen Ordner schreiben: Nutzen Sie einen Medienordner oder erlauben Sie ihn in der Konfiguration."
     }
   },
   "selector": {
@@ -100,6 +112,12 @@
     },
     "command_failed": {
       "message": "Die Kamera {host} hat die Änderung abgelehnt: {error}"
+    },
+    "recording_not_found": {
+      "message": "Diese Aufnahme wurde nicht gefunden."
+    },
+    "recordings_failed": {
+      "message": "Die Aufnahmen von {name} konnten nicht gelesen werden: {error}"
     }
   },
   "services": {

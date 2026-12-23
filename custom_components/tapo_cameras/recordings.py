@@ -1,0 +1,373 @@
+"""Recordings of the SD card: listed by day, copied to Home Assistant when they are played, or all along.
+
+The camera sends one recording at a time over its media port (8800), about ten times faster than it was
+filmed. A copy asked for by a player goes to the cache, the oldest ones making room for the new ones; with
+the "keep a copy" option every recording of the last days goes to a folder, in a directory per day.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import re
+import shutil
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import gettempdir
+from time import monotonic
+from typing import TYPE_CHECKING, Any
+
+from aiohttp import web
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
+from pytapo import Tapo
+from pytapo.media_stream.downloader import Downloader
+
+from .api import TapoError
+from .const import (
+    CONF_RECORDINGS_DAYS,
+    CONF_RECORDINGS_FOLDER,
+    CONF_SYNC_RECORDINGS,
+    DEFAULT_RECORDINGS_DAYS,
+    DOMAIN,
+    RECORDING_MAX_LENGTH,
+    RECORDING_SETTLE,
+    RECORDINGS_CACHE_LIMIT,
+    RECORDINGS_LIST_CACHE,
+    RECORDINGS_SYNC_INTERVAL,
+    RECORDINGS_SYNC_TRIES,
+)
+from .model import is_camera
+
+if TYPE_CHECKING:
+    from .coordinator import TapoCoordinator
+
+_LOGGER = logging.getLogger(__name__)
+
+URL = f"/api/{DOMAIN}/recordings/{{key}}/{{name}}"
+_FILE = re.compile(r"^(\d{1,12})-(\d{1,12})\.mp4$")
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_COPY = re.compile(r"^\d{2}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$")
+
+
+@dataclass(frozen=True, slots=True)
+class Recording:
+    """A recording, in the camera's own time (epoch seconds)."""
+
+    start: int
+    end: int
+
+    @property
+    def name(self) -> str:
+        return f"{self.start}-{self.end}"
+
+
+def parse_name(name: str) -> Recording | None:
+    """`<start>-<end>.mp4` to a recording; None when it cannot be one."""
+    if not (match := _FILE.match(name)):
+        return None
+    start, end = int(match[1]), int(match[2])
+    return Recording(start, end) if 0 < end - start <= RECORDING_MAX_LENGTH else None
+
+
+def default_folder(hass: HomeAssistant) -> Path:
+    """Where the copies go when no folder is set: the first media folder, shown by the media browser."""
+    media = hass.config.media_dirs
+    return Path(media.get("local") or next(iter(media.values()), hass.config.path("media"))) / DOMAIN
+
+
+def folder_allowed(hass: HomeAssistant, folder: str) -> bool:
+    """A folder Home Assistant may write to: a media folder, or one of `allowlist_external_dirs`."""
+    path = Path(folder)
+    if not path.is_absolute() or ".." in path.parts:
+        return False
+    return hass.config.is_allowed_path(folder) or any(
+        path.is_relative_to(media) for media in hass.config.media_dirs.values()
+    )
+
+
+class Recordings:
+    """The recordings of one camera."""
+
+    def __init__(self, hass: HomeAssistant, coordinator: TapoCoordinator) -> None:
+        entry = coordinator.config_entry
+        self._hass = hass
+        self._entry = entry
+        self._coordinator = coordinator
+        self._client = coordinator.client
+        # How the media source names the camera: its entry, and its id behind a hub.
+        self.key = entry.entry_id + (f".{coordinator.child_id}" if coordinator.child_id else "")
+        self.title = entry.title
+        if coordinator.child_id:
+            self.title = str(coordinator.data.basic_info.get("device_alias") or coordinator.child_id)
+        # Not in the configuration folder: played recordings have no place in the backups.
+        self._cache = Path(gettempdir()) / DOMAIN / slugify(coordinator.device_key)
+        self.synced = bool(entry.options.get(CONF_SYNC_RECORDINGS))
+        self._days = int(entry.options.get(CONF_RECORDINGS_DAYS, DEFAULT_RECORDINGS_DAYS))
+        folder = entry.options.get(CONF_RECORDINGS_FOLDER)
+        self._folder = (Path(folder) if folder else default_folder(hass)) / self._directory()
+        # One recording at a time: the camera has a single slot for them.
+        hub = coordinator.hub.recordings if coordinator.hub else None
+        self._lock: asyncio.Lock = hub._lock if hub else asyncio.Lock()
+        self._tasks: dict[Recording, asyncio.Task[Path]] = {}
+        self._lists: dict[str, tuple[float, Any]] = {}
+        # Seconds the camera's clock is behind Home Assistant's.
+        self._offset = 0
+        self._failures: dict[Recording, int] = {}
+
+    def _directory(self) -> str:
+        """The camera's own directory: its name, with its MAC address when another camera has the same."""
+        name = slugify(self.title) or self._entry.entry_id
+        if self._coordinator.hub is not None:
+            # Behind a hub: the hub's name first, then the camera's id when another one has the same name.
+            names = [slugify(str(c.data.basic_info.get("device_alias"))) for c in self._coordinator.hub.children]
+            name = f"{slugify(self._entry.title)}_{name}"
+            return name if names.count(slugify(self.title)) == 1 else f"{name}_{self._coordinator.child_id}".lower()
+        others = (e for e in self._hass.config_entries.async_entries(DOMAIN) if e.entry_id != self._entry.entry_id)
+        if any(slugify(e.title) == name for e in others):
+            return f"{name}_{slugify(self._entry.unique_id or self._entry.entry_id)}"
+        return name
+
+    @property
+    def available(self) -> bool:
+        """The camera has an SD card, its own or the hub's."""
+        if self._coordinator.hub is None:
+            return bool(self._coordinator.data.disks) and is_camera(self._coordinator.data.basic_info)
+        hub = self._coordinator.hub.data
+        return bool(self._coordinator.data.disks or hub.disks or hub.get("getHubStorage"))
+
+    # Lists
+
+    async def _async_cached(self, key: str, func: Any) -> Any:
+        """The camera's answer, kept a short while: the media browser and the cards ask the same lists."""
+        if (hit := self._lists.get(key)) is not None and monotonic() - hit[0] < RECORDINGS_LIST_CACHE:
+            return hit[1]
+        answer = await self._client.async_call(func)
+        self._lists[key] = (monotonic(), answer)
+        return answer
+
+    async def async_days(self) -> list[str]:
+        """The days with recordings (`2026-12-23`), the latest first."""
+        # Tomorrow included: the camera's clock may be ahead of Home Assistant's.
+        last = (dt_util.now() + timedelta(days=1)).strftime("%Y%m%d")
+        answer = await self._async_cached("days", lambda tapo: tapo.getRecordingsList(end_date=last))
+        days = {
+            f"{date[:4]}-{date[4:6]}-{date[6:]}"
+            for item in _items(answer)
+            if isinstance(date := item.get("date"), str) and len(date) == 8 and date.isdigit()
+        }
+        return sorted(days, reverse=True)
+
+    async def async_of_day(self, day: str) -> list[Recording]:
+        """The recordings of a day, in order."""
+        if not _DAY.match(day):
+            return []
+
+        def ask(tapo: Tapo) -> tuple[Any, int]:
+            return tapo.getRecordings(day.replace("-", "")), int(tapo.getTimeCorrection() or 0)
+
+        answer, self._offset = await self._async_cached(day, ask)
+        found = set()
+        for item in _items(answer):
+            try:
+                recording = Recording(int(item["startTime"]), int(item["endTime"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if 0 < recording.end - recording.start <= RECORDING_MAX_LENGTH:
+                found.add(recording)
+        return sorted(found, key=lambda r: r.start)
+
+    def local(self, timestamp: int) -> datetime:
+        """A time of the camera in Home Assistant's time zone, its clock put right."""
+        return dt_util.as_local(dt_util.utc_from_timestamp(timestamp + self._offset))
+
+    def finished(self, recording: Recording) -> bool:
+        """The camera is done with it: the one being filmed can't be read yet."""
+        return recording.end + self._offset < dt_util.utcnow().timestamp() - RECORDING_SETTLE
+
+    # Files
+
+    def _copy_path(self, day: str, recording: Recording) -> Path:
+        start, end = self.local(recording.start), self.local(recording.end)
+        return self._folder / day / f"{start:%H-%M-%S}_{end:%H-%M-%S}.mp4"
+
+    async def async_file(self, recording: Recording) -> Path:
+        """The recording as an MP4 file, copied from the camera unless it already is here."""
+        cached = self._cache / f"{recording.name}.mp4"
+        known = [cached]
+        if self.synced:
+            known.insert(0, self._copy_path(f"{self.local(recording.start):%Y-%m-%d}", recording))
+        if (path := await self._hass.async_add_executor_job(_first_file, known)) is not None:
+            return path
+        path = await self._async_copy(recording, cached)
+        await self._hass.async_add_executor_job(_trim, self._cache, RECORDINGS_CACHE_LIMIT, path)
+        return path
+
+    async def _async_copy(self, recording: Recording, target: Path) -> Path:
+        """Copy it once, whoever waits for it: a player that gives up doesn't stop the copy."""
+        if (task := self._tasks.get(recording)) is None:
+            task = self._entry.async_create_background_task(
+                self._hass, self._async_download(recording, target), f"{DOMAIN} recording {recording.name}"
+            )
+            self._tasks[recording] = task
+            task.add_done_callback(lambda _: self._tasks.pop(recording, None))
+        return await asyncio.shield(task)
+
+    async def _async_download(self, recording: Recording, target: Path) -> Path:
+        async with self._lock:
+            # What the library would ask the camera while it streams, asked beforehand through the camera's queue.
+            tapo, rate, offset = await self._client.async_call(_prepare)
+            self._offset = offset
+            part = target.parent / f".{recording.name}"
+            await self._hass.async_add_executor_job(_make_empty, part)
+            last: dict[str, Any] = {}
+            try:
+                downloader = Downloader(
+                    tapo, recording.start, recording.end, offset, outputDirectory=str(part), fileName=target.name
+                )
+                downloader.audio_sample_rate = rate
+                async for status in downloader.download():
+                    last = status
+                if not await self._hass.async_add_executor_job(_move, part / target.name, target):
+                    raise TapoError(last.get("currentAction") or "no video")
+            except TapoError:
+                raise
+            except Exception as err:
+                raise TapoError(str(err) or type(err).__name__) from err
+            finally:
+                await self._hass.async_add_executor_job(lambda: shutil.rmtree(part, ignore_errors=True))
+        return target
+
+    # Copy of every recording
+
+    async def async_sync(self) -> None:
+        """Copy the recordings of the last days as they come, for as long as the camera is set up."""
+        while True:
+            try:
+                await self._async_sync_once()
+            except TapoError as err:
+                _LOGGER.debug("Recordings of %s not read (%s), trying again later", self._client.host, err)
+            except OSError as err:
+                _LOGGER.warning("Recordings of %s can't be written to %s: %s", self._client.host, self._folder, err)
+            await asyncio.sleep(RECORDINGS_SYNC_INTERVAL)
+
+    async def _async_sync_once(self) -> None:
+        oldest = f"{dt_util.now() - timedelta(days=self._days - 1):%Y-%m-%d}"
+        await self._hass.async_add_executor_job(_purge, self._folder, oldest)
+        for day in await self.async_days():
+            if day < oldest:
+                break
+            for recording in reversed(await self.async_of_day(day)):
+                target = self._copy_path(day, recording)
+                if not self.finished(recording) or self._failures.get(recording, 0) >= RECORDINGS_SYNC_TRIES:
+                    continue
+                if await self._hass.async_add_executor_job(target.is_file):
+                    continue
+                try:
+                    await self._async_copy(recording, target)
+                except TapoError as err:
+                    self._failures[recording] = self._failures.get(recording, 0) + 1
+                    _LOGGER.debug("Recording %s of %s not copied: %s", recording.name, self._client.host, err)
+
+
+def _items(answer: Any) -> list[dict[str, Any]]:
+    """The camera wraps each result: `[{"search_results_1": {…}}, …]`."""
+    return [
+        value for item in answer or [] if isinstance(item, dict) for value in item.values() if isinstance(value, dict)
+    ]
+
+
+def _prepare(tapo: Tapo) -> tuple[Tapo, int | None, int]:
+    tapo.getUserID()
+    rate = None
+    with contextlib.suppress(Exception):
+        rate = int(tapo.getAudioConfig()["audio_config"]["microphone"]["sampling_rate"]) * 1000
+    return tapo, rate, int(tapo.getTimeCorrection() or 0)
+
+
+def _first_file(paths: list[Path]) -> Path | None:
+    for path in paths:
+        if path.is_file():
+            with contextlib.suppress(OSError):
+                path.touch()  # last used: the cache drops the others first
+            return path
+    return None
+
+
+def _make_empty(folder: Path) -> None:
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+
+
+def _move(source: Path, target: Path) -> bool:
+    if not source.is_file():
+        return False
+    source.replace(target)
+    return True
+
+
+def _trim(folder: Path, limit: int, keep: Path) -> None:
+    """Drop the recordings used least recently until the cache fits in `limit` bytes."""
+    files = []
+    for path in folder.glob("*.mp4"):
+        with contextlib.suppress(OSError):
+            stat = path.stat()
+            files.append((stat.st_mtime, stat.st_size, path))
+    total = sum(size for _, size, _ in files)
+    for _, size, path in sorted(files):
+        if total <= limit:
+            return
+        if path != keep:
+            with contextlib.suppress(OSError):
+                path.unlink()
+                total -= size
+
+
+def _purge(folder: Path, oldest: str) -> None:
+    """Delete the copies of the days before `oldest`: only files named by this integration."""
+    if not folder.is_dir():
+        return
+    for day in folder.iterdir():
+        if not day.is_dir() or not _DAY.match(day.name) or day.name >= oldest:
+            continue
+        for path in day.iterdir():
+            if _COPY.match(path.name):
+                path.unlink()
+        with contextlib.suppress(OSError):
+            day.rmdir()  # kept when something else is in it
+
+
+class RecordingView(HomeAssistantView):
+    """Serves a recording; the player waits while it is copied from the camera."""
+
+    url = URL
+    name = f"api:{DOMAIN}:recording"
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    async def get(self, _request: web.Request, key: str, name: str) -> web.StreamResponse:
+        recordings = get_recordings(self._hass, key)
+        recording = parse_name(name)
+        if recordings is None or recording is None:
+            return web.Response(status=404)
+        try:
+            path = await recordings.async_file(recording)
+        except (TapoError, OSError) as err:
+            _LOGGER.warning("A recording could not be read from the camera: %s", err)
+            return web.Response(status=502)
+        return web.FileResponse(path, headers={"Content-Type": "video/mp4", "Cache-Control": "private, max-age=86400"})
+
+
+def all_recordings(hass: HomeAssistant) -> list[Recordings]:
+    """The recordings of every camera that is set up."""
+    entries = hass.config_entries.async_loaded_entries(DOMAIN)
+    return [device.recordings for entry in entries for device in entry.runtime_data.devices if device.recordings]
+
+
+def get_recordings(hass: HomeAssistant, key: str) -> Recordings | None:
+    return next((recordings for recordings in all_recordings(hass) if recordings.key == key), None)

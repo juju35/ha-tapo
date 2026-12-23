@@ -15,7 +15,7 @@
         "data_description": {
           "host": "IP adresa kamere. Dodelite joj fiksnu adresu u ruteru.",
           "cloud_password": "Lozinka TP-Link naloga kojem je kamera dodata, koristi se za njena podešavanja.",
-          "username": "Nalog kamere, koristi se za video tokove i događaje detekcije.",
+          "username": "Nalog kamere, koristi se za video tokove i događaje detekcije. Ostavite prazno za hab ili zvono u kući.",
           "password": "Lozinka naloga kamere.",
           "control_port": "443 za kamere i zvona."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Pogrešna lozinka. Koristite lozinku Tapo naloga i proverite da li je Kompatibilnost sa trećim stranama uključena.",
       "suspended": "Kamera posle previše neuspelih pokušaja neko vreme blokira prijave. Pokušajte ponovo za nekoliko minuta.",
-      "cannot_connect": "Kamera nije odgovorila. Proverite njenu adresu i da li su portovi 443, 554 i 2020 dostupni."
+      "cannot_connect": "Kamera nije odgovorila. Proverite njenu adresu i da li su portovi 443, 554 i 2020 dostupni.",
+      "account_required": "Kameri je potreban njen nalog kamere."
     },
     "abort": {
       "already_configured": "Ova kamera je već podešena.",
@@ -62,7 +63,11 @@
           "detection_hold": "Vreme zadržavanja detekcija (s)",
           "motion_timeout": "Sigurnosno vreme isteka detekcija (s)",
           "rtsp_transport": "RTSP transport",
-          "extra_ffmpeg_arguments": "Dodatni FFmpeg argumenti za snimke"
+          "extra_ffmpeg_arguments": "Dodatni FFmpeg argumenti za snimke",
+          "sync_clock": "Održavaj tačan sat",
+          "sync_recordings": "Čuvaj kopiju snimaka",
+          "recordings_days": "Broj dana čuvanja snimaka",
+          "recordings_folder": "Fascikla snimaka"
         },
         "data_description": {
           "scan_interval": "Koliko često se čitaju podešavanja. Detekcije šalje kamera, bez obzira na ovaj interval.",
@@ -70,9 +75,16 @@
           "detection_hold": "Detekcija ostaje aktivna toliko vremena nakon što je kamera završi, da se ne bi gasila i palila na svakih nekoliko sekundi dok se nešto kreće. 0 za praćenje kamere.",
           "motion_timeout": "Detekcija bez novosti ovoliko vremena se isključuje. 0 da ostane aktivna dok je kamera ne završi.",
           "rtsp_transport": "TCP je najpouzdaniji.",
-          "extra_ffmpeg_arguments": "Dodaju se FFmpeg komandi koja pravi snimke."
+          "extra_ffmpeg_arguments": "Dodaju se FFmpeg komandi koja pravi snimke.",
+          "sync_clock": "Daje kameri vreme iz Home Assistant-a na svakih nekoliko sati ako odstupa. Za kamere bez interneta.",
+          "sync_recordings": "Kopira svaki snimak sa SD kartice čim nastane. Isključeno: snimak se kopira kada se pusti.",
+          "recordings_days": "Starije kopije se brišu; SD kartica se nikada ne menja.",
+          "recordings_folder": "Apsolutna putanja. Prazno: posebna fascikla među medijima."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Upis u ovu fasciklu nije moguć: koristite fasciklu medija ili je dozvolite u konfiguraciji."
     }
   },
   "selector": {
@@ -100,6 +112,12 @@
     },
     "command_failed": {
       "message": "Kamera {host} je odbila izmenu: {error}"
+    },
+    "recording_not_found": {
+      "message": "Ovaj snimak nije pronađen."
+    },
+    "recordings_failed": {
+      "message": "Snimci kamere {name} nisu mogli da se pročitaju: {error}"
     }
   },
   "services": {

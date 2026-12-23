@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Features
+- **Recordings of the SD card** in the media browser, by camera and by day: a recording is copied from the camera when it is played, fast and with its sound, then served from Home Assistant.
+- **Keep a copy of the recordings** (option, off by default): every recording is copied as it comes, in a folder per day, and kept for the number of days you choose. The SD card is never touched.
+- **Automatic alarm**: a switch for the alarm itself, its mode (sound, light, both), volume and duration.
+- **Patrol** buttons on pan/tilt cameras: horizontally, vertically, stop.
+- For the cameras that have them: media encryption, HDR, floodlight on detection and PIR detection switches, floodlight intensity, spotlight duration, battery level.
+- **Text on the image**: a text of your own, and switches for the date, the day of the week and the logo.
+- **Doorbells**: a **Quick response** select that plays a recorded answer, and switches for the doorbell's sound and its chime.
+- **Chimes** (D100C): a sound played on demand (sound, volume, duration), and for each paired doorbell its ring, sound, volume and duration.
+- **Hubs** (H200, H500): the siren with its sound, volume and duration, and each camera behind the hub as a device of its own, with its settings, battery and recordings (no live video: these cameras have no RTSP stream).
+- **Clock**: a button that gives the camera Home Assistant's time, an option that keeps it right (off by default), and its time zone (disabled by default).
+- The camera account is no longer asked for a hub or a chime.
+
 ### Fixes
 - The next major version of the ONVIF library waits for a version of the integration tested with it.
 

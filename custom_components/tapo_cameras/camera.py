@@ -204,7 +204,8 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    async_add_entities([TapoCamera(coordinator)])
+    if coordinator.has_video:
+        async_add_entities([TapoCamera(coordinator)])
     if not hasattr(service, "async_register_platform_entity_service"):
         from . import ENTITY_SERVICES  # noqa: PLC0415
 

@@ -15,7 +15,7 @@
         "data_description": {
           "host": "IP address of the camera. Give it a fixed address in your router.",
           "cloud_password": "Password of the TP-Link account the camera is added to, used for its settings.",
-          "username": "Camera account, used for the video streams and the detection events.",
+          "username": "Camera account, used for the video streams and the detection events. Leave empty for a hub or a chime.",
           "password": "Password of the camera account.",
           "control_port": "443 for cameras and doorbells."
         }
@@ -43,7 +43,8 @@
     "error": {
       "invalid_auth": "Wrong password. Use the password of the Tapo account, and check that Third-Party Compatibility is on.",
       "suspended": "The camera blocks sign-ins for a while after too many failures. Try again in a few minutes.",
-      "cannot_connect": "The camera did not answer. Check its address and that ports 443, 554 and 2020 are reachable."
+      "cannot_connect": "The camera did not answer. Check its address and that ports 443, 554 and 2020 are reachable.",
+      "account_required": "A camera needs its camera account."
     },
     "abort": {
       "already_configured": "This camera is already configured.",
@@ -62,7 +63,11 @@
           "detection_hold": "Detection hold time (s)",
           "motion_timeout": "Detection safety timeout (s)",
           "rtsp_transport": "RTSP transport",
-          "extra_ffmpeg_arguments": "Extra FFmpeg arguments for snapshots"
+          "extra_ffmpeg_arguments": "Extra FFmpeg arguments for snapshots",
+          "sync_clock": "Keep the clock right",
+          "sync_recordings": "Keep a copy of the recordings",
+          "recordings_days": "Days of recordings kept",
+          "recordings_folder": "Folder of the recordings"
         },
         "data_description": {
           "scan_interval": "How often the settings are read. Detections are pushed by the camera, whatever this interval.",
@@ -70,9 +75,16 @@
           "detection_hold": "A detection stays on this long after the camera ends it, so that it doesn't switch off and on again every few seconds while something moves. 0 to follow the camera.",
           "motion_timeout": "A detection without news for this long is switched off. 0 to keep it on until the camera ends it.",
           "rtsp_transport": "TCP is the most reliable.",
-          "extra_ffmpeg_arguments": "Added to the FFmpeg command that takes snapshots."
+          "extra_ffmpeg_arguments": "Added to the FFmpeg command that takes snapshots.",
+          "sync_clock": "Gives the camera Home Assistant's time every few hours when it drifts. For cameras without internet.",
+          "sync_recordings": "Copies every recording of the SD card to Home Assistant as it comes. Off: a recording is copied when it is played.",
+          "recordings_days": "Older copies are deleted; the SD card is never touched.",
+          "recordings_folder": "Absolute path. Empty: a folder of its own in Home Assistant's media."
         }
       }
+    },
+    "error": {
+      "folder_not_allowed": "Home Assistant can't write to this folder: use a media folder, or allow it in the configuration."
     }
   },
   "selector": {
@@ -151,6 +163,21 @@
       },
       "format_sd_card": {
         "name": "Format SD card"
+      },
+      "patrol_horizontal": {
+        "name": "Patrol horizontally"
+      },
+      "patrol_vertical": {
+        "name": "Patrol vertically"
+      },
+      "patrol_stop": {
+        "name": "Stop patrol"
+      },
+      "sync_clock": {
+        "name": "Set the clock"
+      },
+      "chime_play": {
+        "name": "Play"
       }
     },
     "light": {
@@ -190,6 +217,33 @@
       },
       "move_angle": {
         "name": "Move step"
+      },
+      "spotlight_duration": {
+        "name": "Spotlight duration"
+      },
+      "floodlight_intensity": {
+        "name": "Floodlight intensity"
+      },
+      "alarm_duration": {
+        "name": "Alarm duration"
+      },
+      "siren_volume": {
+        "name": "Siren volume"
+      },
+      "siren_duration": {
+        "name": "Siren duration"
+      },
+      "chime_volume": {
+        "name": "Volume for {doorbell}"
+      },
+      "chime_duration": {
+        "name": "Duration for {doorbell}"
+      },
+      "chime_play_volume": {
+        "name": "Volume to play"
+      },
+      "chime_play_duration": {
+        "name": "Duration to play"
       }
     },
     "select": {
@@ -353,6 +407,37 @@
           "normal": "Normal",
           "high": "High"
         }
+      },
+      "alarm_mode": {
+        "name": "Alarm mode",
+        "state": {
+          "sound": "Sound",
+          "light": "Light",
+          "sound_and_light": "Sound and light"
+        }
+      },
+      "alarm_volume": {
+        "name": "Alarm volume",
+        "state": {
+          "low": "Low",
+          "normal": "Normal",
+          "high": "High"
+        }
+      },
+      "quick_response": {
+        "name": "Quick response"
+      },
+      "timezone": {
+        "name": "Time zone"
+      },
+      "siren_sound": {
+        "name": "Siren sound"
+      },
+      "chime_sound": {
+        "name": "Sound for {doorbell}"
+      },
+      "chime_play_sound": {
+        "name": "Sound to play"
       }
     },
     "sensor": {
@@ -376,6 +461,9 @@
       },
       "sd_card_total_space": {
         "name": "SD card size"
+      },
+      "battery": {
+        "name": "Battery"
       }
     },
     "siren": {
@@ -443,11 +531,49 @@
       },
       "face_cover_detection": {
         "name": "Face cover detection"
+      },
+      "automatic_alarm": {
+        "name": "Automatic alarm"
+      },
+      "media_encryption": {
+        "name": "Media encryption"
+      },
+      "hdr": {
+        "name": "HDR"
+      },
+      "floodlight_on_detection": {
+        "name": "Floodlight on detection"
+      },
+      "pir_detection": {
+        "name": "PIR detection"
+      },
+      "date_on_image": {
+        "name": "Date on the image"
+      },
+      "weekday_on_image": {
+        "name": "Day of the week on the image"
+      },
+      "logo_on_image": {
+        "name": "Logo on the image"
+      },
+      "doorbell_ring": {
+        "name": "Doorbell sound"
+      },
+      "chime_ring": {
+        "name": "Chime ring"
+      },
+      "chime_ringtone": {
+        "name": "Ring for {doorbell}"
       }
     },
     "update": {
       "firmware": {
         "name": "Firmware"
+      }
+    },
+    "text": {
+      "image_text": {
+        "name": "Text on the image"
       }
     }
   },
@@ -466,6 +592,12 @@
     },
     "command_failed": {
       "message": "The camera at {host} refused the change: {error}"
+    },
+    "recording_not_found": {
+      "message": "This recording was not found."
+    },
+    "recordings_failed": {
+      "message": "The recordings of {name} could not be read: {error}"
     }
   },
   "services": {

@@ -7,10 +7,11 @@ from typing import Any
 from homeassistant.components.siren import SirenEntity, SirenEntityDescription, SirenEntityFeature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from pytapo import Tapo
 
 from . import TapoConfigEntry
 from .entity import TapoEntity
-from .model import TapoData, is_on
+from .model import TapoData, is_hub, is_on
 
 PARALLEL_UPDATES = 1
 
@@ -39,10 +40,19 @@ class TapoSiren(TapoEntity, SirenEntity):
         return _status(self.data) is None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.async_command(lambda tapo: tapo.startManualAlarm(), apply=_set(True), retry=False)
+        await self._async_set(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.async_command(lambda tapo: tapo.stopManualAlarm(), apply=_set(False), retry=False)
+        await self._async_set(False)
+
+    async def _async_set(self, on: bool) -> None:
+        def command(tapo: Tapo) -> Any:
+            if hub:
+                return tapo.setHubSirenStatus(on)
+            return tapo.startManualAlarm() if on else tapo.stopManualAlarm()
+
+        hub = is_hub(self.data.basic_info)
+        await self.coordinator.async_command(command, apply=_set(on), retry=False)
 
 
 def _set(on: bool):
@@ -56,6 +66,8 @@ def _set(on: bool):
 async def async_setup_entry(
     hass: HomeAssistant, entry: TapoConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    coordinator = entry.runtime_data
-    if any(coordinator.data.get(method) is not None for method in ALARM_METHODS):
-        async_add_entities([TapoSiren(coordinator, SIREN)])
+    async_add_entities(
+        TapoSiren(coordinator, SIREN)
+        for coordinator in entry.runtime_data.devices
+        if any(coordinator.data.get(method) is not None for method in ALARM_METHODS)
+    )
