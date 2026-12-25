@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- **Recordings**: a camera without an SD card is no longer listed in the media browser, nor in the Recordings tab of [ha-camera](https://github.com/juju35/ha-camera). It has an empty slot, reported as an *offline* card, and opening it only gave the error `STORAGE_NOT_EXIST`. It is listed again once a card is in.
+
 ## 1.6.1 - 2026-12-23
 
 ### Fixes

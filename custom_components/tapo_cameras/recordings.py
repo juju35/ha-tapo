@@ -141,7 +141,15 @@ class Recordings:
 
     @property
     def available(self) -> bool:
-        """The camera has an SD card, its own or the hub's."""
+        """There is an SD card, the camera's own or the hub's: an empty slot is listed too, as an offline card."""
+        hub = self._coordinator.hub.data if self._coordinator.hub else None
+        disks = self._coordinator.data.disks + (hub.disks if hub else [])
+        storage = bool(hub and hub.get("getHubStorage"))
+        return self.has_slot and (storage or any(disk.get("status") != "offline" for disk in disks))
+
+    @property
+    def has_slot(self) -> bool:
+        """The camera, or its hub, takes an SD card, there or not."""
         if self._coordinator.hub is None:
             return bool(self._coordinator.data.disks) and is_camera(self._coordinator.data.basic_info)
         hub = self._coordinator.hub.data
