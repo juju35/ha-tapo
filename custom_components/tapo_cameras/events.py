@@ -38,6 +38,7 @@ from .const import (
     ONVIF_PULL_TIMEOUT,
     ONVIF_RETRY_BACKOFF,
     ONVIF_SUBSCRIPTION_TTL,
+    SOUNDS_MIN_HOLD,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -343,6 +344,14 @@ class OnvifEvents:
             self._hass.bus.async_fire(EVENT_TAPO, {"device_id": self._device, "host": self.host, "type": key})
         if notify:
             self._notify()
+
+    @callback
+    def async_pulse(self, key: str) -> None:
+        """A detection known by its time only: on now, then ended after the hold time; a new one continues it."""
+        self._update(key, True)
+        if (cancel := self._timeouts.pop(key, None)) is not None:
+            cancel()
+        self._holds[key] = async_call_later(self._hass, max(self._hold, SOUNDS_MIN_HOLD), self._end_callback(key))
 
     def _end_callback(self, key: str) -> Callable[[datetime], None]:
         @callback

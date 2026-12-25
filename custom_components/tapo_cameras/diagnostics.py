@@ -56,6 +56,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: TapoCon
         "state": async_redact_data(coordinator.data.raw if coordinator.data else {}, TO_REDACT),
         "children": [async_redact_data(c.data.raw if c.data else {}, TO_REDACT) for c in coordinator.children],
         "events": _redact_host(coordinator.events.as_dict(), entry.data[CONF_HOST]) if coordinator.events else None,
+        "sounds": coordinator.sounds.as_dict() if coordinator.sounds else None,
     }
 
 

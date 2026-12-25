@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "tapo_cameras"
-VERSION: Final = "1.6.2"
+VERSION: Final = "1.6.3"
 
 CONF_CLOUD_PASSWORD: Final = "cloud_password"
 CONF_CONTROL_PORT: Final = "control_port"
@@ -180,6 +180,14 @@ ONVIF_SUBSCRIPTION_TTL: Final = timedelta(minutes=10)
 # A subscription that answered but ended sooner than this is short-lived: after two in a row, the
 # next ones wait (ONVIF_RETRY_BACKOFF) instead of subscribing again at once.
 ONVIF_MIN_SUBSCRIPTION_LIFE: Final = 60.0
+
+# Sound detections, which the cameras don't send through ONVIF: seconds between two looks, after a
+# failure or a refusal, and the part of the camera's list looked at around its clock.
+SOUNDS_POLL_INTERVAL: Final = 5.0
+SOUNDS_RETRY_INTERVAL: Final = 60.0
+SOUNDS_WINDOW: Final = 120
+# Seconds a sound detection stays on at least: the camera gives its time, not its end.
+SOUNDS_MIN_HOLD: Final = 10
 
 EVENT_TAPO: Final = f"{DOMAIN}_event"
 

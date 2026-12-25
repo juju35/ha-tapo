@@ -43,6 +43,7 @@ from .coordinator import TapoCoordinator
 from .events import OnvifEvents
 from .model import is_hub
 from .recordings import Recordings, RecordingView
+from .sounds import SoundDetections
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -114,6 +115,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: TapoConfigEntry) -> bool
         device.recordings = Recordings(hass, device)
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if coordinator.events is not None:
+        coordinator.sounds = SoundDetections(coordinator, coordinator.events)
+        entry.async_create_background_task(hass, coordinator.sounds.async_run(), f"{DOMAIN} sounds")
     if options.get(CONF_SYNC_RECORDINGS):
         for device in coordinator.devices:
             if device.recordings.has_slot:  # a card may be put in later
