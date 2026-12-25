@@ -2,7 +2,8 @@
 
 The cameras notify them in the app but don't send them as ONVIF events. While at least one is turned
 on, the camera is asked every few seconds for its last alarm (type and time) and, when it has an SD
-card, for the list of its latest detections. A new one turns its sensor on, through `OnvifEvents`.
+card, for the list of its latest detections. Some cameras (the C840) call every last alarm "motion":
+without a card, their sounds are not known. A new one turns its sensor on, through `OnvifEvents`.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from typing import Any
 from pytapo import Tapo
 
 from .api import TapoError
-from .const import SOUNDS_POLL_INTERVAL, SOUNDS_RETRY_INTERVAL, SOUNDS_WINDOW
+from .const import SOUNDS_POLL_INTERVAL, SOUNDS_QUICK_RETRIES, SOUNDS_RETRY_INTERVAL, SOUNDS_WINDOW
 from .coordinator import TapoCoordinator
 from .events import OnvifEvents
 from .model import dig, is_on
@@ -30,6 +31,9 @@ SETTINGS: dict[str, tuple[str, ...]] = {
 }
 # Number of a detection in the camera's list.
 ALARM_TYPES = {7: "baby_cry", 11: "bark", 12: "meow", 13: "glass_break"}
+# Bit of `events_1`, what an entry of the list gathers: detections close to each other share one entry,
+# whose type tells only one of them (seen on a C840: 32 a person, 96 a person and a baby crying).
+EVENT_FLAGS = {64: "baby_cry"}
 # Part of the last alarm's type, whose spelling depends on the firmware.
 ALARM_NAMES = {"cry": "baby_cry", "bcd": "baby_cry", "bark": "bark", "meow": "meow", "glass": "glass_break"}
 
@@ -43,6 +47,13 @@ def sound_of(alarm_type: Any) -> str | None:
     if text.isdigit():
         return ALARM_TYPES.get(int(text))
     return next((key for part, key in ALARM_NAMES.items() if part in text), None)
+
+
+def sounds_in(item: dict[str, Any]) -> set[str]:
+    """The sound detections of an entry of the list: its type, and the others it gathers."""
+    flags = _number(item.get("events_1")) or 0
+    found = {key for flag, key in EVENT_FLAGS.items() if flags & flag}
+    return found | {key} if (key := sound_of(item.get("alarm_type"))) else found
 
 
 def _number(value: Any) -> int | None:
@@ -63,6 +74,7 @@ class SoundDetections:
         # The camera's clock at the last look, and the end of the latest detection already seen.
         self._clock: int | None = None
         self._seen = 0
+        self._failures = 0
         # Request → error code of its last answer (0: answered), and type of alarm → its last time.
         self.answers: dict[str, int] = {}
         self.alarm_types: dict[str, str] = {}
@@ -84,7 +96,11 @@ class SoundDetections:
             await self.async_poll()
         except TapoError as err:
             _LOGGER.debug("%s: sound detections not read: %s", self._coordinator.client.host, err)
-            return SOUNDS_RETRY_INTERVAL
+            self._failures += 1
+            # The camera answered, too busy for this one: asked again soon, the alert must not wait.
+            busy = type(err) is TapoError and self._failures <= SOUNDS_QUICK_RETRIES
+            return SOUNDS_POLL_INTERVAL if busy else SOUNDS_RETRY_INTERVAL
+        self._failures = 0
         if any(self.answers.get(method) == 0 for method in ("getLastAlarmInfo", "searchDetectionList")):
             return SOUNDS_POLL_INTERVAL
         # The first look asks the clock alone: the list comes with the next one.
@@ -153,11 +169,11 @@ class SoundDetections:
         latest = self._seen
         items = dig(results.get("searchDetectionList"), "playback", "search_detection_list")
         for item in items if isinstance(items, list) else []:
-            if not isinstance(item, dict) or (key := sound_of(item.get("alarm_type"))) is None:
+            if not isinstance(item, dict) or not (keys := sounds_in(item)):
                 continue
             end = _number(item.get("end_time")) or _number(item.get("start_time")) or 0
             if end > self._seen:
-                found.add(key)
+                found |= keys
                 latest = max(latest, end)
         self._seen = latest
         return found

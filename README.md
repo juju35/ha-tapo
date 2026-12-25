@@ -192,7 +192,7 @@ data:
 - Stream: RTSP on port 554 with the camera account (`stream1` = HD, `stream2` = SD). Snapshots are taken from the running stream when there is one, so they don't use one of the camera's two stream slots
 - Recordings: listed through the local API, then copied over port 8800 with the Tapo account password, one at a time per camera, and turned into MP4 with FFmpeg without re-encoding the video
 - Detections: ONVIF pull point on port 2020 with the camera account, pulled every 20 s at most (the camera answers as soon as something happens), subscription renewed before it expires
-- Sound detections (baby crying, barking, meowing, glass break): the cameras don't send them through ONVIF, so the local API is asked every 5 s for the last alarm, and for the latest detections when there is an SD card, while at least one of them is turned on. Without an SD card only the last alarm is known: a sound followed by another detection within those 5 s can be missed
+- Sound detections (baby crying, barking, meowing, glass break): the cameras don't send them through ONVIF, so the local API is asked every 5 s, while at least one of them is turned on, for the latest detections listed on the SD card and for the last alarm. **Without an SD card they may not be detected**: the C840 calls every last alarm "motion", so its baby crying sensor needs a card
 
 ## Development
 

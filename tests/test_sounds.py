@@ -10,10 +10,15 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.tapo_cameras.api import TapoConnectionError
-from custom_components.tapo_cameras.const import EVENT_TAPO, SOUNDS_POLL_INTERVAL, SOUNDS_RETRY_INTERVAL
+from custom_components.tapo_cameras.api import TapoConnectionError, TapoError
+from custom_components.tapo_cameras.const import (
+    EVENT_TAPO,
+    SOUNDS_POLL_INTERVAL,
+    SOUNDS_QUICK_RETRIES,
+    SOUNDS_RETRY_INTERVAL,
+)
 from custom_components.tapo_cameras.diagnostics import async_get_config_entry_diagnostics
-from custom_components.tapo_cameras.sounds import SoundDetections, sound_of
+from custom_components.tapo_cameras.sounds import SoundDetections, sound_of, sounds_in
 
 from .conftest import FakeCamera
 from .test_events import _state, subscription, with_events  # noqa: F401 - fixtures
@@ -83,6 +88,45 @@ def sounds(answers: Answers, with_events: MockConfigEntry) -> SoundDetections:  
 )
 def test_sound_of(alarm_type, expected) -> None:
     assert sound_of(alarm_type) == expected
+
+
+@pytest.mark.parametrize(
+    ("item", "expected"),
+    [
+        # As a C840 lists them: a person, then a person and a baby crying in one entry.
+        ({"alarm_type": 6, "events_1": 32}, set()),
+        ({"alarm_type": 7, "events_1": 96}, {"baby_cry"}),
+        # The same entry under the other type.
+        ({"alarm_type": 6, "events_1": 96}, {"baby_cry"}),
+        ({"alarm_type": 11, "events_1": 64}, {"bark", "baby_cry"}),
+        ({"alarm_type": 7}, {"baby_cry"}),
+        ({"alarm_type": 2, "events_1": None}, set()),
+    ],
+)
+def test_sounds_in(item, expected) -> None:
+    assert sounds_in(item) == expected
+
+
+async def test_crying_joins_a_person(hass: HomeAssistant, answers: Answers, sounds: SoundDetections) -> None:
+    """An entry already listed for a person, in which the baby starts to cry."""
+    await sounds.async_poll()
+    answers.items = [{"alarm_type": 6, "start_time": CLOCK, "end_time": CLOCK + 5, "events_1": 32}]
+    await sounds.async_poll()
+    await hass.async_block_till_done()
+    assert _state(hass, "baby_cry").state == "off"
+    answers.items = [{"alarm_type": 6, "start_time": CLOCK, "end_time": CLOCK + 10, "events_1": 96}]
+    await sounds.async_poll()
+    await hass.async_block_till_done()
+    assert _state(hass, "baby_cry").state == "on"
+
+
+async def test_busy_camera_asked_again_soon(answers: Answers, sounds: SoundDetections) -> None:
+    with patch.object(sounds, "async_poll", AsyncMock(side_effect=TapoError("-40214"))):
+        delays = [await sounds.async_look() for _ in range(SOUNDS_QUICK_RETRIES + 1)]
+    assert delays == [SOUNDS_POLL_INTERVAL] * SOUNDS_QUICK_RETRIES + [SOUNDS_RETRY_INTERVAL]
+    assert await sounds.async_look() == SOUNDS_POLL_INTERVAL
+    with patch.object(sounds, "async_poll", AsyncMock(side_effect=TapoError("-40214"))):
+        assert await sounds.async_look() == SOUNDS_POLL_INTERVAL
 
 
 async def test_last_alarm(hass: HomeAssistant, answers: Answers, sounds: SoundDetections) -> None:
