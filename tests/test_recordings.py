@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import struct
 import time
 from datetime import datetime, timedelta
 from http import HTTPStatus
@@ -269,3 +270,44 @@ async def test_options_folder(hass: HomeAssistant, loaded: MockConfigEntry, reco
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
+
+
+def _box(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I4s", len(data) + 8, kind) + data
+
+
+def _mp4(tag: bytes) -> bytes:
+    """An MP4's boxes down to the video's tag, with the same letters in the video itself."""
+    data = _box(b"stsd", bytes(8) + _box(tag, bytes(78)))
+    for kind in (b"stbl", b"minf", b"mdia", b"trak", b"moov"):
+        data = _box(kind, data)
+    return _box(b"ftyp", b"isom") + _box(b"mdat", b"..hev1..") + data
+
+
+def test_hevc_tag(tmp_path: Path) -> None:
+    """H.265 is named the way Safari plays it; anything else is left as it is."""
+    path = tmp_path / "video.mp4"
+    for before, after in ((b"hev1", b"hvc1"), (b"hvc1", b"hvc1"), (b"avc1", b"avc1")):
+        path.write_bytes(_mp4(before))
+        module._tag_hevc(path)
+        assert path.read_bytes() == _mp4(after)
+    path.write_bytes(b"not a video")
+    module._tag_hevc(path)
+    assert path.read_bytes() == b"not a video"
+
+
+async def test_hevc_recording(hass: HomeAssistant, loaded: MockConfigEntry, hass_client) -> None:
+    """Copied from the camera, or already here from an earlier version."""
+    media = await async_resolve_media(hass, f"{ROOT}/{loaded.entry_id}/2026-12-22/{NOON}-{NOON + 60}", None)
+    client = await hass_client()
+
+    async def download(self):
+        self.path.write_bytes(_mp4(b"hev1"))
+        yield {"currentAction": "Converting"}
+
+    with patch.object(FakeDownloader, "download", download):
+        assert await (await client.get(media.url)).read() == _mp4(b"hvc1")
+    recordings = loaded.runtime_data.devices[0].recordings
+    cached = recordings._cache / f"{NOON}-{NOON + 60}.mp4"
+    cached.write_bytes(_mp4(b"hev1"))
+    assert await (await client.get(media.url)).read() == _mp4(b"hvc1")
