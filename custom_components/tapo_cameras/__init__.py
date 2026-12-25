@@ -116,7 +116,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TapoConfigEntry) -> bool
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if options.get(CONF_SYNC_RECORDINGS):
         for device in coordinator.devices:
-            if device.recordings.available:
+            if device.recordings.has_slot:  # a card may be put in later
                 entry.async_create_background_task(hass, device.recordings.async_sync(), f"{DOMAIN} recordings")
     if options.get(CONF_SYNC_CLOCK) and coordinator.has_video:
         entry.async_create_background_task(hass, async_keep_clock(coordinator), f"{DOMAIN} clock")

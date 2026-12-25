@@ -103,6 +103,17 @@ async def test_no_sd_card(hass: HomeAssistant, camera: FakeCamera, entry: MockCo
     assert (await async_browse_media(hass, ROOT)).children == []
 
 
+async def test_empty_sd_card_slot(hass: HomeAssistant, camera: FakeCamera, entry: MockConfigEntry) -> None:
+    """A slot without a card is reported as an offline disk: no recordings, until a card is in."""
+    disk = {"hd_info_1": {"status": "offline", "free_space": "0B"}}
+    camera.state["getSdCardStatus"] = [{"harddisk_manage": {"hd_info": [disk]}}]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (await async_browse_media(hass, ROOT)).children == []
+    entry.runtime_data.data.disks[0]["status"] = "normal"
+    assert [c.title for c in (await async_browse_media(hass, ROOT)).children] == ["Living room"]
+
+
 async def test_browse_errors(hass: HomeAssistant, loaded: MockConfigEntry, camera: FakeCamera) -> None:
     with pytest.raises(BrowseError):
         await async_browse_media(hass, f"{ROOT}/unknown")
