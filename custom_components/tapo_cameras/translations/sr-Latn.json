@@ -65,6 +65,7 @@
           "rtsp_transport": "RTSP transport",
           "extra_ffmpeg_arguments": "Dodatni FFmpeg argumenti za snimke",
           "sync_clock": "Održavaj tačan sat",
+          "recordings_admin_only": "Snimci samo za administratore",
           "sync_recordings": "Čuvaj kopiju snimaka",
           "recordings_days": "Broj dana čuvanja snimaka",
           "recordings_folder": "Fascikla snimaka"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP je najpouzdaniji.",
           "extra_ffmpeg_arguments": "Dodaju se FFmpeg komandi koja pravi snimke.",
           "sync_clock": "Daje kameri vreme iz Home Assistant-a na svakih nekoliko sati ako odstupa. Za kamere bez interneta.",
+          "recordings_admin_only": "Ostali korisnici ih ne vide u pregledaču medija i ne mogu da ih reprodukuju.",
           "sync_recordings": "Kopira svaki snimak sa SD kartice čim nastane. Isključeno: snimak se kopira kada se pusti.",
           "recordings_days": "Starije kopije se brišu; SD kartica se nikada ne menja.",
           "recordings_folder": "Apsolutna putanja. Prazno: posebna fascikla među medijima."

@@ -65,6 +65,7 @@
           "rtsp_transport": "RTSP transport",
           "extra_ffmpeg_arguments": "Extra FFmpeg arguments for snapshots",
           "sync_clock": "Keep the clock right",
+          "recordings_admin_only": "Recordings for administrators only",
           "sync_recordings": "Keep a copy of the recordings",
           "recordings_days": "Days of recordings kept",
           "recordings_folder": "Folder of the recordings"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP is the most reliable.",
           "extra_ffmpeg_arguments": "Added to the FFmpeg command that takes snapshots.",
           "sync_clock": "Gives the camera Home Assistant's time every few hours when it drifts. For cameras without internet.",
+          "recordings_admin_only": "The other users don't see them in the media browser and can't play them.",
           "sync_recordings": "Copies every recording of the SD card to Home Assistant as it comes. Off: a recording is copied when it is played.",
           "recordings_days": "Older copies are deleted; the SD card is never touched.",
           "recordings_folder": "Absolute path. Empty: a folder of its own in Home Assistant's media."

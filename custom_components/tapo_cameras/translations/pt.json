@@ -65,6 +65,7 @@
           "rtsp_transport": "Transporte RTSP",
           "extra_ffmpeg_arguments": "Argumentos FFmpeg adicionais para as capturas",
           "sync_clock": "Manter o relógio certo",
+          "recordings_admin_only": "Gravações apenas para administradores",
           "sync_recordings": "Guardar uma cópia das gravações",
           "recordings_days": "Dias de gravações guardados",
           "recordings_folder": "Pasta das gravações"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP é o mais fiável.",
           "extra_ffmpeg_arguments": "Acrescentados ao comando FFmpeg que tira as capturas.",
           "sync_clock": "Dá à câmara a hora do Home Assistant de poucas em poucas horas se se desviar. Para câmaras sem internet.",
+          "recordings_admin_only": "Os outros utilizadores não as veem no navegador multimédia e não as podem reproduzir.",
           "sync_recordings": "Copia cada gravação do cartão SD para o Home Assistant à medida que chega. Desligado: uma gravação é copiada quando é reproduzida.",
           "recordings_days": "As cópias mais antigas são eliminadas; o cartão SD nunca é alterado.",
           "recordings_folder": "Caminho absoluto. Vazio: uma pasta própria nos multimédia do Home Assistant."

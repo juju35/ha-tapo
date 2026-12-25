@@ -65,6 +65,7 @@
           "rtsp_transport": "RTSP-átvitel",
           "extra_ffmpeg_arguments": "További FFmpeg-argumentumok a pillanatképekhez",
           "sync_clock": "Óra pontosan tartása",
+          "recordings_admin_only": "Felvételek csak rendszergazdáknak",
           "sync_recordings": "Másolat megőrzése a felvételekről",
           "recordings_days": "Felvételek megőrzése (nap)",
           "recordings_folder": "Felvételek mappája"
@@ -77,6 +78,7 @@
           "rtsp_transport": "A TCP a legmegbízhatóbb.",
           "extra_ffmpeg_arguments": "A pillanatképeket készítő FFmpeg-parancshoz adódnak.",
           "sync_clock": "Néhány óránként átadja a kamerának a Home Assistant idejét, ha eltér. Internet nélküli kamerákhoz.",
+          "recordings_admin_only": "A többi felhasználó nem látja őket a médiaböngészőben, és nem játszhatja le őket.",
           "sync_recordings": "Folyamatosan átmásolja az SD-kártya minden felvételét a Home Assistantba. Kikapcsolva: a felvétel lejátszáskor másolódik.",
           "recordings_days": "A régebbi másolatok törlődnek; az SD-kártya érintetlen marad.",
           "recordings_folder": "Abszolút útvonal. Üres: saját mappa a Home Assistant médiái között."

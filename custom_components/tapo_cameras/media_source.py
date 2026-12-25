@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 
 from .api import TapoError
 from .const import DOMAIN
-from .recordings import URL, Recordings, all_recordings, get_recordings, parse_name
+from .recordings import URL, Recordings, all_recordings, current_user, get_recordings, parse_name
 
 MIME_TYPE = "video/mp4"
 
@@ -37,7 +37,7 @@ class TapoMediaSource(MediaSource):
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         key, _, rest = (item.identifier or "").partition("/")
         name = f"{rest.rpartition('/')[2]}.mp4"
-        if get_recordings(self._hass, key) is None or parse_name(name) is None:
+        if self._recordings(key) is None or parse_name(name) is None:
             raise Unresolvable(translation_domain=DOMAIN, translation_key="recording_not_found")
         return PlayMedia(URL.format(key=key, name=name), MIME_TYPE)
 
@@ -45,7 +45,7 @@ class TapoMediaSource(MediaSource):
         if not item.identifier:
             return self._cameras()
         key, _, day = item.identifier.partition("/")
-        recordings = get_recordings(self._hass, key)
+        recordings = self._recordings(key)
         if recordings is None or "/" in day:
             raise BrowseError(translation_domain=DOMAIN, translation_key="recording_not_found")
         try:
@@ -62,12 +62,18 @@ class TapoMediaSource(MediaSource):
         node.children = [_folder(f"{key}/{day}", day) for day in days]
         return node
 
+    def _recordings(self, key: str) -> Recordings | None:
+        """Those of a camera, None too when they are not for the user who asks."""
+        recordings = get_recordings(self._hass, key)
+        return recordings if recordings is not None and recordings.allowed(current_user()) else None
+
     def _cameras(self) -> BrowseMediaSource:
+        user = current_user()
         node = _folder(None, self.name)
         node.children = [
             _folder(recordings.key, recordings.title)
             for recordings in all_recordings(self._hass)
-            if recordings.available
+            if recordings.available and recordings.allowed(user)
         ]
         return node
 

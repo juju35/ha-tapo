@@ -65,6 +65,7 @@
           "rtsp_transport": "Trasporto RTSP",
           "extra_ffmpeg_arguments": "Argomenti FFmpeg aggiuntivi per le istantanee",
           "sync_clock": "Mantieni l'orologio esatto",
+          "recordings_admin_only": "Registrazioni solo per gli amministratori",
           "sync_recordings": "Conserva una copia delle registrazioni",
           "recordings_days": "Giorni di registrazioni conservati",
           "recordings_folder": "Cartella delle registrazioni"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP è il più affidabile.",
           "extra_ffmpeg_arguments": "Aggiunti al comando FFmpeg che scatta le istantanee.",
           "sync_clock": "Dà alla telecamera l'ora di Home Assistant ogni poche ore se si discosta. Per telecamere senza internet.",
+          "recordings_admin_only": "Gli altri utenti non le vedono nel browser multimediale e non possono riprodurle.",
           "sync_recordings": "Copia ogni registrazione della scheda SD in Home Assistant man mano che arriva. Disattivato: una registrazione viene copiata quando la si riproduce.",
           "recordings_days": "Le copie più vecchie vengono eliminate; la scheda SD non viene mai toccata.",
           "recordings_folder": "Percorso assoluto. Vuoto: una cartella dedicata nei contenuti multimediali di Home Assistant."
