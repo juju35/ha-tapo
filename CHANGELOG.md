@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.4 - 2026-12-25
+
+### Fixes
+- **Baby crying while someone is in the room**: the camera gathers detections close to each other in one entry, which may be called "person"; the crying in it is now seen too.
+- **Baby crying told later than needed**: when the camera is too busy to answer, it is asked again after 5 seconds instead of a minute.
+- **Documentation**: the C840 needs an SD card for its baby crying sensor; without one, it calls every alarm "motion".
+
 ## 1.6.3 - 2026-12-25
 
 ### Fixes
