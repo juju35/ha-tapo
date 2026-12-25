@@ -47,6 +47,13 @@ class Answers:
         ]
 
 
+@pytest.fixture(autouse=True)
+def no_background_looks():
+    """The integration's own reader stays idle: a jump in time would make it ask in the middle of a test."""
+    with patch.object(SoundDetections, "async_run", AsyncMock()):
+        yield
+
+
 @pytest.fixture
 def answers(camera: FakeCamera) -> Answers:
     return Answers(camera)
