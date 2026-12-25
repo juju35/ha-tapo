@@ -65,6 +65,7 @@
           "rtsp_transport": "RTSP-transport",
           "extra_ffmpeg_arguments": "Extra FFmpeg-argument för stillbilder",
           "sync_clock": "Håll klockan rätt",
+          "recordings_admin_only": "Inspelningar endast för administratörer",
           "sync_recordings": "Behåll en kopia av inspelningarna",
           "recordings_days": "Dagar som inspelningar sparas",
           "recordings_folder": "Mapp för inspelningarna"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP är mest pålitligt.",
           "extra_ffmpeg_arguments": "Läggs till i FFmpeg-kommandot som tar stillbilder.",
           "sync_clock": "Ger kameran Home Assistants tid med några timmars mellanrum om den avviker. För kameror utan internet.",
+          "recordings_admin_only": "Andra användare ser dem inte i mediebläddraren och kan inte spela upp dem.",
           "sync_recordings": "Kopierar löpande varje inspelning på SD-kortet till Home Assistant. Av: en inspelning kopieras när den spelas upp.",
           "recordings_days": "Äldre kopior raderas; SD-kortet rörs aldrig.",
           "recordings_folder": "Absolut sökväg. Tomt: en egen mapp bland Home Assistants media."

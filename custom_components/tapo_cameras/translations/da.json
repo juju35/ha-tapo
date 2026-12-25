@@ -65,6 +65,7 @@
           "rtsp_transport": "RTSP-transport",
           "extra_ffmpeg_arguments": "Ekstra FFmpeg-argumenter til snapshots",
           "sync_clock": "Hold uret rigtigt",
+          "recordings_admin_only": "Optagelser kun for administratorer",
           "sync_recordings": "Gem en kopi af optagelserne",
           "recordings_days": "Dage optagelser gemmes",
           "recordings_folder": "Mappe til optagelserne"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP er det mest pålidelige.",
           "extra_ffmpeg_arguments": "Tilføjes til FFmpeg-kommandoen, der tager snapshots.",
           "sync_clock": "Giver kameraet Home Assistants tid med få timers mellemrum, hvis det afviger. Til kameraer uden internet.",
+          "recordings_admin_only": "Andre brugere ser dem ikke i mediebrowseren og kan ikke afspille dem.",
           "sync_recordings": "Kopierer løbende hver optagelse på SD-kortet til Home Assistant. Fra: en optagelse kopieres, når den afspilles.",
           "recordings_days": "Ældre kopier slettes; SD-kortet røres aldrig.",
           "recordings_folder": "Absolut sti. Tom: en egen mappe i Home Assistants medier."

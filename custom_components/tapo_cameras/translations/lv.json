@@ -65,6 +65,7 @@
           "rtsp_transport": "RTSP transports",
           "extra_ffmpeg_arguments": "Papildu FFmpeg argumenti momentuzņēmumiem",
           "sync_clock": "Uzturēt pareizu laiku",
+          "recordings_admin_only": "Ieraksti tikai administratoriem",
           "sync_recordings": "Glabāt ierakstu kopiju",
           "recordings_days": "Ierakstu glabāšanas dienas",
           "recordings_folder": "Ierakstu mape"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP ir visuzticamākais.",
           "extra_ffmpeg_arguments": "Tiek pievienoti FFmpeg komandai, kas uzņem momentuzņēmumus.",
           "sync_clock": "Ik pēc dažām stundām nodod kamerai Home Assistant laiku, ja tas atšķiras. Kamerām bez interneta.",
+          "recordings_admin_only": "Citi lietotāji tos neredz multivides pārlūkā un nevar tos atskaņot.",
           "sync_recordings": "Nepārtraukti kopē katru SD kartes ierakstu uz Home Assistant. Izslēgts: ieraksts tiek kopēts, kad to atskaņo.",
           "recordings_days": "Vecākas kopijas tiek dzēstas; SD karte netiek mainīta.",
           "recordings_folder": "Absolūtais ceļš. Tukšs: atsevišķa mape Home Assistant multividē."

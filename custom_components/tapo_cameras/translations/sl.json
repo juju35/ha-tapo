@@ -65,6 +65,7 @@
           "rtsp_transport": "Prenos RTSP",
           "extra_ffmpeg_arguments": "Dodatni argumenti FFmpeg za posnetke",
           "sync_clock": "Ohranjaj točno uro",
+          "recordings_admin_only": "Posnetki samo za skrbnike",
           "sync_recordings": "Ohrani kopijo posnetkov",
           "recordings_days": "Število dni hrambe posnetkov",
           "recordings_folder": "Mapa posnetkov"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP je najbolj zanesljiv.",
           "extra_ffmpeg_arguments": "Dodani ukazu FFmpeg, ki zajema posnetke.",
           "sync_clock": "Kameri vsakih nekaj ur posreduje čas iz Home Assistanta, če odstopa. Za kamere brez interneta.",
+          "recordings_admin_only": "Drugi uporabniki jih ne vidijo v brskalniku medijev in jih ne morejo predvajati.",
           "sync_recordings": "Sproti kopira vsak posnetek s kartice SD v Home Assistant. Izklopljeno: posnetek se kopira ob predvajanju.",
           "recordings_days": "Starejše kopije se izbrišejo; kartica SD ostane nedotaknjena.",
           "recordings_folder": "Absolutna pot. Prazno: lastna mapa med mediji Home Assistanta."

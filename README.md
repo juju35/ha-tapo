@@ -113,6 +113,7 @@ Copy `custom_components/tapo_cameras/` to `/config/custom_components/tapo_camera
 | RTSP transport | TCP | TCP, UDP, UDP multicast or HTTP |
 | Extra FFmpeg arguments | — | Added to the FFmpeg command that takes snapshots |
 | Keep the clock right | off | Looks at the camera's clock every 6 hours, and gives it Home Assistant's time when it is more than 5 s off. For cameras without internet: the others have a time server |
+| Recordings for administrators only | off | The other users don't see the recordings of this camera in the media browser, and can't play them. Automations still can |
 | Keep a copy of the recordings | off | Copies every recording of the SD card to Home Assistant as it comes (looked for every 5 minutes). Off: a recording is copied when it is played |
 | Days of recordings kept | 7 | Older copies are deleted; the SD card is never touched |
 | Folder of the recordings | — | Absolute path, in a media folder or in `allowlist_external_dirs`. Empty: `tapo_cameras` in Home Assistant's media folder |
@@ -120,6 +121,8 @@ Copy `custom_components/tapo_cameras/` to `/config/custom_components/tapo_camera
 ### Recordings
 
 **Media → Tapo Cameras** lists the cameras with an SD card, their days and their recordings, on Home Assistant's clock. The camera sends one recording at a time: the first play waits for the copy, a few seconds for a one-minute recording. Without the copy option, the recordings played stay in a temporary folder, up to 500 MB, the ones used least recently dropped first.
+
+**For administrators only**: the option is set on each camera. The copies are not covered when they are in a media folder, which Home Assistant shows to every user: with both options, choose a folder outside of it, allowed in `allowlist_external_dirs`.
 
 The copies are plain files, `<folder>/<camera>/2026-12-23/10-15-00_10-16-02.mp4`: a minute of HD video takes about 10 to 20 MB, so mind the disk space with continuous recording. A recording in progress shows about a minute after it ends.
 

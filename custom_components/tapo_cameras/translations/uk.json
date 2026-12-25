@@ -65,6 +65,7 @@
           "rtsp_transport": "Транспорт RTSP",
           "extra_ffmpeg_arguments": "Додаткові аргументи FFmpeg для знімків",
           "sync_clock": "Підтримувати точний час",
+          "recordings_admin_only": "Записи лише для адміністраторів",
           "sync_recordings": "Зберігати копію записів",
           "recordings_days": "Скільки днів зберігати записи",
           "recordings_folder": "Папка записів"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP — найнадійніший.",
           "extra_ffmpeg_arguments": "Додаються до команди FFmpeg, що робить знімки.",
           "sync_clock": "Кожні кілька годин передає камері час Home Assistant, якщо він розходиться. Для камер без інтернету.",
+          "recordings_admin_only": "Інші користувачі не бачать їх у медіабраузері й не можуть відтворювати.",
           "sync_recordings": "Копіює кожен запис із SD-карти до Home Assistant у міру появи. Вимкнено: запис копіюється під час відтворення.",
           "recordings_days": "Старіші копії видаляються; SD-карта не змінюється.",
           "recordings_folder": "Абсолютний шлях. Порожньо: окрема папка в медіафайлах Home Assistant."

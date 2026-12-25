@@ -12,6 +12,7 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.components.media_player import BrowseError
 from homeassistant.components.media_source import Unresolvable, async_browse_media, async_resolve_media
 from homeassistant.core import HomeAssistant
@@ -21,6 +22,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.tapo_cameras import recordings as module
 from custom_components.tapo_cameras.const import (
+    CONF_RECORDINGS_ADMIN,
     CONF_RECORDINGS_FOLDER,
     CONF_SYNC_RECORDINGS,
     DOMAIN,
@@ -146,6 +148,37 @@ async def test_play_errors(hass: HomeAssistant, loaded: MockConfigEntry, hass_cl
     FakeDownloader.fails = True
     assert (await client.get(f"{url}{NOON}-{NOON + 60}.mp4")).status == HTTPStatus.BAD_GATEWAY
     assert (await (await hass_client_no_auth()).get(f"{url}{NOON}-{NOON + 60}.mp4")).status == HTTPStatus.UNAUTHORIZED
+
+
+async def test_administrators_only(
+    hass: HomeAssistant, entry: MockConfigEntry, hass_ws_client, hass_client, hass_client_no_auth, hass_admin_user
+) -> None:
+    """The other users see no recording of the camera and play none; Home Assistant itself still does."""
+    camera = f"{ROOT}/{entry.entry_id}"
+    clip = f"{camera}/2026-12-22/{NOON}-{NOON + 60}"
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_RECORDINGS_ADMIN: True})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    ws, client = await hass_ws_client(hass), await hass_client()
+
+    async def ask(kind: str, media: str) -> dict:
+        await ws.send_json_auto_id({"type": f"media_source/{kind}_media", "media_content_id": media})
+        return await ws.receive_json()
+
+    assert len((await ask("browse", ROOT))["result"]["children"]) == 1
+    url = (await ask("resolve", clip))["result"]["url"]
+    assert (await client.get(url)).status == HTTPStatus.OK
+
+    hass_admin_user.groups = []
+    assert (await ask("browse", ROOT))["result"]["children"] == []
+    assert not (await ask("browse", camera))["success"]
+    assert not (await ask("resolve", clip))["success"]
+    assert (await client.get(url)).status == HTTPStatus.FORBIDDEN
+    # An automation, and the speaker or the TV it plays on.
+    media = await async_resolve_media(hass, clip, None)
+    signed = async_sign_path(hass, media.url, timedelta(minutes=5), use_content_user=True)
+    anonymous = await hass_client_no_auth()
+    assert (await anonymous.get(signed)).status == HTTPStatus.OK
 
 
 async def test_only_listed_recordings(hass: HomeAssistant, loaded: MockConfigEntry, hass_client) -> None:

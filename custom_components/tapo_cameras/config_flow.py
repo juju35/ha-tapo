@@ -23,6 +23,7 @@ from .const import (
     CONF_EXTRA_FFMPEG_ARGS,
     CONF_MOTION_TIMEOUT,
     CONF_ONVIF_EVENTS,
+    CONF_RECORDINGS_ADMIN,
     CONF_RECORDINGS_DAYS,
     CONF_RECORDINGS_FOLDER,
     CONF_RTSP_TRANSPORT,
@@ -218,6 +219,7 @@ class TapoOptionsFlow(OptionsFlowWithReload):
                     description={"suggested_value": options.get(CONF_EXTRA_FFMPEG_ARGS, "")},
                 ): str,
                 vol.Required(CONF_SYNC_CLOCK, default=options.get(CONF_SYNC_CLOCK, False)): bool,
+                vol.Required(CONF_RECORDINGS_ADMIN, default=options.get(CONF_RECORDINGS_ADMIN, False)): bool,
                 vol.Required(CONF_SYNC_RECORDINGS, default=options.get(CONF_SYNC_RECORDINGS, False)): bool,
                 vol.Required(
                     CONF_RECORDINGS_DAYS, default=options.get(CONF_RECORDINGS_DAYS, DEFAULT_RECORDINGS_DAYS)

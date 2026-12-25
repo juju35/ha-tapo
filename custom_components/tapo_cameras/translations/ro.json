@@ -65,6 +65,7 @@
           "rtsp_transport": "Transport RTSP",
           "extra_ffmpeg_arguments": "Argumente FFmpeg suplimentare pentru capturi",
           "sync_clock": "Păstrează ora exactă",
+          "recordings_admin_only": "Înregistrări doar pentru administratori",
           "sync_recordings": "Păstrează o copie a înregistrărilor",
           "recordings_days": "Zile de înregistrări păstrate",
           "recordings_folder": "Dosarul înregistrărilor"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP este cel mai fiabil.",
           "extra_ffmpeg_arguments": "Adăugate la comanda FFmpeg care face capturile.",
           "sync_clock": "Dă camerei ora din Home Assistant la câteva ore dacă se abate. Pentru camerele fără internet.",
+          "recordings_admin_only": "Ceilalți utilizatori nu le văd în browserul media și nu le pot reda.",
           "sync_recordings": "Copiază fiecare înregistrare de pe cardul SD în Home Assistant pe măsură ce apare. Dezactivat: o înregistrare este copiată când este redată.",
           "recordings_days": "Copiile mai vechi sunt șterse; cardul SD nu este niciodată modificat.",
           "recordings_folder": "Cale absolută. Gol: un dosar propriu în fișierele media Home Assistant."

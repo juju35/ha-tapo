@@ -65,6 +65,7 @@
           "rtsp_transport": "RTSP-transport",
           "extra_ffmpeg_arguments": "Extra FFmpeg-argumenten voor snapshots",
           "sync_clock": "Klok gelijk houden",
+          "recordings_admin_only": "Opnames alleen voor beheerders",
           "sync_recordings": "Kopie van de opnamen bewaren",
           "recordings_days": "Dagen dat opnamen worden bewaard",
           "recordings_folder": "Map van de opnamen"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP is het betrouwbaarst.",
           "extra_ffmpeg_arguments": "Toegevoegd aan de FFmpeg-opdracht die snapshots maakt.",
           "sync_clock": "Geeft de camera om de paar uur de tijd van Home Assistant als die afwijkt. Voor camera's zonder internet.",
+          "recordings_admin_only": "Andere gebruikers zien ze niet in de mediabrowser en kunnen ze niet afspelen.",
           "sync_recordings": "Kopieert elke opname van de SD-kaart meteen naar Home Assistant. Uit: een opname wordt gekopieerd wanneer u ze afspeelt.",
           "recordings_days": "Oudere kopieën worden verwijderd; de SD-kaart blijft ongemoeid.",
           "recordings_folder": "Absoluut pad. Leeg: een eigen map in de media van Home Assistant."

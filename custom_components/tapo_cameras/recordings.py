@@ -22,7 +22,9 @@ from time import monotonic
 from typing import TYPE_CHECKING, Any
 
 from aiohttp import web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.auth.models import User
+from homeassistant.components import websocket_api
+from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView, current_request
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
@@ -31,6 +33,7 @@ from pytapo.media_stream.downloader import Downloader
 
 from .api import TapoError
 from .const import (
+    CONF_RECORDINGS_ADMIN,
     CONF_RECORDINGS_DAYS,
     CONF_RECORDINGS_FOLDER,
     CONF_SYNC_RECORDINGS,
@@ -113,6 +116,7 @@ class Recordings:
         # Not in the configuration folder: played recordings have no place in the backups.
         self._temp = Path(gettempdir()) / DOMAIN
         self._cache = self._temp / slugify(coordinator.device_key)
+        self._admin_only = bool(entry.options.get(CONF_RECORDINGS_ADMIN))
         self.synced = bool(entry.options.get(CONF_SYNC_RECORDINGS))
         self._days = int(entry.options.get(CONF_RECORDINGS_DAYS, DEFAULT_RECORDINGS_DAYS))
         folder = entry.options.get(CONF_RECORDINGS_FOLDER)
@@ -154,6 +158,10 @@ class Recordings:
             return bool(self._coordinator.data.disks) and is_camera(self._coordinator.data.basic_info)
         hub = self._coordinator.hub.data
         return bool(self._coordinator.data.disks or hub.disks or hub.get("getHubStorage"))
+
+    def allowed(self, user: User | None) -> bool:
+        """Whether this user may see them. Home Assistant's own ones may: an automation, a speaker it plays on."""
+        return not self._admin_only or user is None or user.is_admin or user.system_generated
 
     # Lists
 
@@ -385,11 +393,13 @@ class RecordingView(HomeAssistantView):
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
 
-    async def get(self, _request: web.Request, key: str, name: str) -> web.StreamResponse:
+    async def get(self, request: web.Request, key: str, name: str) -> web.StreamResponse:
         recordings = get_recordings(self._hass, key)
         recording = parse_name(name)
         if recordings is None or recording is None:
             return web.Response(status=404)
+        if not recordings.allowed(request.get(KEY_HASS_USER)):
+            return web.Response(status=403)
         try:
             path = await recordings.async_file(recording)
         except UnknownRecordingError:
@@ -398,6 +408,14 @@ class RecordingView(HomeAssistantView):
             _LOGGER.warning("A recording could not be read from the camera: %s", err)
             return web.Response(status=502)
         return web.FileResponse(path, headers={"Content-Type": "video/mp4", "Cache-Control": "private, max-age=86400"})
+
+
+def current_user() -> User | None:
+    """Who asks, over the WebSocket or the REST API; None for Home Assistant itself (an automation)."""
+    if (connection := websocket_api.current_connection.get()) is not None:
+        return connection.user
+    request = current_request.get()
+    return request.get(KEY_HASS_USER) if request is not None else None
 
 
 def all_recordings(hass: HomeAssistant) -> list[Recordings]:

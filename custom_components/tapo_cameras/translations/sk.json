@@ -65,6 +65,7 @@
           "rtsp_transport": "Prenos RTSP",
           "extra_ffmpeg_arguments": "Ďalšie argumenty FFmpeg pre snímky",
           "sync_clock": "Udržiavať presný čas",
+          "recordings_admin_only": "Nahrávky iba pre správcov",
           "sync_recordings": "Uchovávať kópiu záznamov",
           "recordings_days": "Počet dní uchovávania záznamov",
           "recordings_folder": "Priečinok záznamov"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP je najspoľahlivejší.",
           "extra_ffmpeg_arguments": "Pridajú sa k príkazu FFmpeg, ktorý zhotovuje snímky.",
           "sync_clock": "Každých pár hodín odovzdá kamere čas z Home Assistanta, ak sa rozchádza. Pre kamery bez internetu.",
+          "recordings_admin_only": "Ostatní používatelia ich nevidia v prehliadači médií a nemôžu ich prehrať.",
           "sync_recordings": "Priebežne kopíruje každý záznam z SD karty do Home Assistanta. Vypnuté: záznam sa skopíruje pri prehrávaní.",
           "recordings_days": "Staršie kópie sa odstránia; SD karta zostáva nedotknutá.",
           "recordings_folder": "Absolútna cesta. Prázdne: vlastný priečinok v médiách Home Assistanta."

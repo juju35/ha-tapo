@@ -65,6 +65,7 @@
           "rtsp_transport": "RTSP-Transport",
           "extra_ffmpeg_arguments": "Zusätzliche FFmpeg-Argumente für Schnappschüsse",
           "sync_clock": "Uhr richtig halten",
+          "recordings_admin_only": "Aufnahmen nur für Administratoren",
           "sync_recordings": "Kopie der Aufnahmen behalten",
           "recordings_days": "Aufbewahrte Tage",
           "recordings_folder": "Ordner der Aufnahmen"
@@ -77,6 +78,7 @@
           "rtsp_transport": "TCP ist am zuverlässigsten.",
           "extra_ffmpeg_arguments": "Werden an den FFmpeg-Befehl für Schnappschüsse angehängt.",
           "sync_clock": "Gibt der Kamera alle paar Stunden die Zeit von Home Assistant, wenn sie abweicht. Für Kameras ohne Internet.",
+          "recordings_admin_only": "Andere Benutzer sehen sie nicht im Medienbrowser und können sie nicht abspielen.",
           "sync_recordings": "Kopiert jede Aufnahme der SD-Karte fortlaufend zu Home Assistant. Aus: Eine Aufnahme wird beim Abspielen kopiert.",
           "recordings_days": "Ältere Kopien werden gelöscht; die SD-Karte bleibt unberührt.",
           "recordings_folder": "Absoluter Pfad. Leer: ein eigener Ordner in den Medien von Home Assistant."
