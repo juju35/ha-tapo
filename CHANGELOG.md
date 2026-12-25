@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.3 - 2026-12-25
+
+### Fixes
+- **Baby crying never detected**, nor barking, meowing and glass break: the cameras don't send these sounds as ONVIF events, the only source of the sensors so far. While one of them is turned on, the camera is now asked every 5 seconds for its last alarm and, with an SD card, for its latest detections.
+- **Diagnostics**: what the camera answers about its sound detections, with the types of alarm it reported.
+
 ## 1.6.2 - 2026-12-25
 
 ### Features
