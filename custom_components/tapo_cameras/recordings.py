@@ -14,12 +14,13 @@ import os
 import re
 import shutil
 import stat
+import struct
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import gettempdir
 from time import monotonic
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, BinaryIO
 
 from aiohttp import web
 from homeassistant.auth.models import User
@@ -57,6 +58,8 @@ URL = f"/api/{DOMAIN}/recordings/{{key}}/{{name}}"
 _FILE = re.compile(r"^(\d{1,10})-(\d{1,10})\.mp4$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _COPY = re.compile(r"^\d{2}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$")
+
+_MP4_PARENTS = (b"moov", b"trak", b"mdia", b"minf", b"stbl", b"stsd")
 
 
 class UnknownRecordingError(TapoError):
@@ -235,6 +238,8 @@ class Recordings:
         if self.synced:
             known.insert(0, self._copy_path(f"{self.local(recording.start):%Y-%m-%d}", recording))
         if (path := await self._hass.async_add_executor_job(_first_file, known)) is not None:
+            # A copy made before 1.6.5 may still have the tag Safari doesn't play.
+            await self._hass.async_add_executor_job(_tag_hevc, path)
             return path
         await self._async_check(recording)
         path = await self._async_copy(recording, cached)
@@ -268,6 +273,7 @@ class Recordings:
                     last = status
                 if not await self._hass.async_add_executor_job(_move, part / target.name, target):
                     raise TapoError(last.get("currentAction") or "no video")
+                await self._hass.async_add_executor_job(_tag_hevc, target)
             except TapoError:
                 raise
             except Exception as err:
@@ -351,6 +357,36 @@ def _move(source: Path, target: Path) -> bool:
         return False
     source.replace(target)
     return True
+
+
+def _tag_hevc(path: Path) -> None:
+    """Name H.265 video `hvc1` in an MP4: FFmpeg's default, `hev1`, plays without a picture on Apple devices."""
+    with path.open("r+b") as file:
+        for offset in _hevc_tags(file, 0, path.stat().st_size):
+            file.seek(offset)
+            file.write(b"hvc1")
+
+
+def _hevc_tags(file: BinaryIO, start: int, end: int) -> list[int]:
+    """Where the `hev1` tags are, looked for box by box: never in the video itself."""
+    found = []
+    while start + 8 <= end:
+        file.seek(start)
+        size, kind = struct.unpack(">I4s", file.read(8))
+        header = 8
+        if size == 1:
+            size, header = int.from_bytes(file.read(8)), 16
+        elif size == 0:
+            size = end - start
+        if size < header or start + size > end:
+            break  # not an MP4, or cut short
+        if kind == b"hev1":
+            found.append(start + 4)
+        elif kind in _MP4_PARENTS:
+            # `stsd` has a version and a count before what it holds.
+            found += _hevc_tags(file, start + header + (8 if kind == b"stsd" else 0), start + size)
+        start += size
+    return found
 
 
 def _trim(folder: Path, limit: int, keep: Path) -> None:

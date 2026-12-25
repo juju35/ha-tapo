@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.5 - 2026-12-25
+
+### Fixes
+- **Recordings in H.265 played with their sound but no picture** in Safari and the iOS app: the MP4 files now name this format the way Apple devices expect it. The recordings already copied are put right when they are played.
+
 ## 1.6.4 - 2026-12-25
 
 ### Fixes
