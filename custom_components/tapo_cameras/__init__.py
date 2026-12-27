@@ -6,7 +6,7 @@ import logging
 from datetime import datetime
 
 import voluptuous as vol
-from homeassistant.components import camera
+from homeassistant.components import camera as camera_component
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
@@ -51,7 +51,7 @@ from .sounds import SoundDetections
 _LOGGER = logging.getLogger(__name__)
 
 # Home Assistant 2026.11+: the microphone in the live view (preview feature "Two-way audio").
-TWO_WAY_AUDIO = hasattr(camera, "CameraEntityCapabilities")
+TWO_WAY_AUDIO = hasattr(camera_component, "CameraEntityCapabilities")
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,

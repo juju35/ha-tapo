@@ -38,6 +38,7 @@ from .const import (
 from .coordinator import TapoCoordinator
 from .entity import TapoEntity
 from .model import TapoData, is_on
+from .relay import TalkRelay
 
 PARALLEL_UPDATES = 0
 
@@ -55,6 +56,16 @@ TELEPHOTO = CameraEntityDescription(key="telephoto", translation_key="telephoto"
 
 def _privacy(data: TapoData) -> bool | None:
     return is_on(data.get(*PRIVACY))
+
+
+def _microphone_enabled(hass: HomeAssistant) -> bool:
+    """The preview feature "Two-way audio" of Home Assistant is turned on, or no longer a preview."""
+    feature = getattr(camera_component.const, "PREVIEW_FEATURE_TWO_WAY_AUDIO", None)
+    if feature is None:
+        return True
+    from homeassistant.components.labs import async_is_preview_feature_enabled  # noqa: PLC0415 - not in 2025.8
+
+    return async_is_preview_feature_enabled(hass, camera_component.DOMAIN, feature)
 
 
 PRIVACY_IMAGE = Path(__file__).parent / "privacy.jpg"
@@ -81,8 +92,6 @@ class TapoCamera(TapoEntity, Camera):
         self._snapshot_lock = asyncio.Lock()
         self._snapshot: tuple[tuple[str, int | None, int | None], float, bytes] | None = None
         self._extra_arguments: str = entry.options.get(CONF_EXTRA_FFMPEG_ARGS, "")
-        if coordinator.relay is not None:
-            self._attr_camera_entity_capabilities = camera_component.CameraEntityCapabilities(two_way_audio=True)
         self.stream_options[CONF_RTSP_TRANSPORT] = entry.options.get(CONF_RTSP_TRANSPORT, DEFAULT_RTSP_TRANSPORT)
 
     @property
@@ -143,17 +152,22 @@ class TapoCamera(TapoEntity, Camera):
     async def stream_source(self) -> str | None:
         if self.privacy:
             return None
-        relay = self.coordinator.relay
-        # Through the relay only when the live view has a microphone: over WebRTC, with the preview feature turned on.
-        if relay is None or _DIRECT.get() or not self.camera_capabilities.two_way_audio or not self._local_player:
+        # Not from camera_capabilities: without microphone until go2rtc is known, they would give it the direct address
+        # first, and a preloaded stream would keep that connection to the camera next to the relay's.
+        if (relay := self._relay) is None or _DIRECT.get() or not _microphone_enabled(self.hass):
             return self._url
         return relay.url(self._paths[self.coordinator.stream_quality]) or self._url
 
     @property
-    def _local_player(self) -> bool:
-        """The relay is on this machine only: a go2rtc on another one can't reach it."""
-        config = self.hass.data.get("go2rtc")
-        return urlsplit(getattr(config, "url", "")).hostname in ("localhost", "127.0.0.1", "::1")
+    def _relay(self) -> TalkRelay | None:
+        """The relay, when go2rtc can reach it: it is on this machine only."""
+        host = urlsplit(getattr(self.hass.data.get("go2rtc"), "url", "")).hostname
+        return self.coordinator.relay if host in ("localhost", "127.0.0.1", "::1") else None
+
+    @property
+    def camera_entity_capabilities(self) -> Any:
+        """Read by Home Assistant 2026.11+ only: whether the live view gets a microphone button."""
+        return camera_component.CameraEntityCapabilities(two_way_audio=self._relay is not None)
 
     async def async_create_stream(self) -> Any:
         token = _DIRECT.set(True)

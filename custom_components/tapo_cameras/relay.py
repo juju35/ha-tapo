@@ -30,11 +30,14 @@ _LOGGER = logging.getLogger(__name__)
 
 TIMEOUT = 10.0
 # The largest body of a message (an SDP is a few hundred bytes), and the voice a slow camera may leave waiting:
-# 0.5 s, at 8000 bytes a second. go2rtc sends packets of 20 to 128 ms.
+# 0.5 s, at 8000 bytes a second, and 1.5 s while the speaker opens. go2rtc sends packets of 20 to 128 ms.
 MAX_BODY = 65_536
 MAX_LATE = 4_000
-# Seconds without a voice after which the speaker is given back, and before trying again after a refusal.
+MAX_LATE_OPENING = 12_000
+# Seconds without a voice after which the speaker is given back, the same when the microphone has just been turned on,
+# and before trying again after a refusal.
 TALK_IDLE = 2.0
+TALK_READY = 5.0
 TALK_RETRY = 5.0
 # What a muted microphone sends, in A-law.
 SILENCE = frozenset((0xD5, 0x55))
@@ -139,6 +142,35 @@ def authorization(challenges: list[str], method: str, uri: str, username: str, p
     return None
 
 
+class Voice:
+    """What the microphone sends, waiting for the speaker."""
+
+    def __init__(self) -> None:
+        self._queue: asyncio.Queue[bytes] = asyncio.Queue()
+        self.opening = False
+
+    def announce(self) -> None:
+        """The microphone is on: the speaker can open before the first word."""
+        self._queue.put_nowait(b"")
+
+    def put(self, audio: bytes) -> None:
+        limit = MAX_LATE_OPENING if self.opening else MAX_LATE
+        while self._queue.qsize() * len(audio) >= limit:
+            self._queue.get_nowait()  # late: the oldest is dropped rather than heard with a delay
+        self._queue.put_nowait(audio)
+
+    async def get(self, timeout: float | None = None) -> bytes:
+        """The next audio; empty for an announcement, or when nothing came in time."""
+        try:
+            return await asyncio.wait_for(self._queue.get(), timeout)
+        except TimeoutError:
+            return b""
+
+    def clear(self) -> None:
+        while not self._queue.empty():
+            self._queue.get_nowait()
+
+
 class TalkRelay:
     """The relay of one camera, for all its lenses and players."""
 
@@ -151,6 +183,7 @@ class TalkRelay:
         self._token = secrets.token_urlsafe(24)
         self._server: asyncio.Server | None = None
         self._tasks: set[asyncio.Task[None]] = set()
+        self._refused = False
 
     @property
     def host(self) -> str:
@@ -192,30 +225,37 @@ class TalkRelay:
             self._tasks.discard(task)
             writer.close()
 
-    async def async_talk(self, queue: asyncio.Queue[bytes]) -> None:
-        """Play what comes in the queue, holding the camera's speaker only while someone talks."""
+    async def async_talk(self, voice: Voice) -> None:
+        """Play what the microphone sends, holding the camera's speaker only while someone talks."""
         while True:
-            audio = await queue.get()
+            audio = await voice.get()
+            voice.opening = True
             try:
                 # The library asks the control API for the user id: through the camera's queue, beforehand.
                 tapo = await self._client.async_call(_prepare)
                 async with Talk(tapo) as talk:
+                    voice.opening = self._refused = False
+                    audio = audio or await voice.get(TALK_READY)
                     while audio:
                         await talk.write(audio)
-                        try:
-                            audio = await asyncio.wait_for(queue.get(), TALK_IDLE)
-                        except TimeoutError:
-                            audio = b""
+                        audio = await voice.get(TALK_IDLE)
             except Exception as err:  # noqa: BLE001 - the library raises bare Exceptions; the video goes on
-                _LOGGER.warning("Can't talk through %s: %s", self.host, str(err) or type(err).__name__)
+                voice.opening = False
+                # Once, not every few seconds for as long as someone talks.
+                level = logging.DEBUG if self._refused else logging.WARNING
+                self._refused = True
+                _LOGGER.log(level, "Can't talk through %s: %s", self.host, str(err) or type(err).__name__)
                 await asyncio.sleep(TALK_RETRY)
-                while not queue.empty():
-                    queue.get_nowait()
+                voice.clear()
 
 
 def _prepare(tapo: Tapo) -> Tapo:
     tapo.getUserID()
     return tapo
+
+
+def _uri(request: Message) -> str:
+    return request.start.partition(" ")[2].rpartition(" ")[0]
 
 
 class _Connection:
@@ -235,16 +275,23 @@ class _Connection:
         # Set once an answer of the camera is dealt with: the packets after it wait, so that order is kept.
         self._answered = asyncio.Event()
         self._talk_channel: int | None = None
-        self._audio: asyncio.Queue[bytes] = asyncio.Queue()
+        self._voice = Voice()
 
     async def async_run(self) -> None:
         """Until the player or the camera leaves."""
+        # The camera is only called for a player that knows the address: it accepts few connections.
+        first = await asyncio.wait_for(read(self._reader), TIMEOUT)
+        if isinstance(first, bytes) or self._path(_uri(first)) is None:
+            if isinstance(first, Message):
+                self._reply(first, Message("RTSP/1.0 404 Not Found"))
+                await self._writer.drain()
+            raise RelayError("unknown address")
         self._camera = await asyncio.wait_for(
             asyncio.open_connection(self._relay.host, self._relay.camera_port), TIMEOUT
         )
         tasks = [
             asyncio.ensure_future(task)
-            for task in (self._async_player(), self._async_camera(), self._relay.async_talk(self._audio))
+            for task in (self._async_player(first), self._async_camera(), self._relay.async_talk(self._voice))
         ]
         try:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
@@ -268,15 +315,14 @@ class _Connection:
                 self._answer.set_result(item)
                 await self._answered.wait()
 
-    async def _async_player(self) -> None:
+    async def _async_player(self, item: Message | bytes) -> None:
         while True:
-            item = await read(self._reader)
             if isinstance(item, bytes):
                 await self._async_packet(item)
+                item = await read(self._reader)
                 continue
-            method, _, rest = item.start.partition(" ")
-            uri = rest.rpartition(" ")[0]
-            path = self._path(uri)
+            method = item.start.partition(" ")[0]
+            path = self._path(_uri(item))
             if path is None:
                 self._reply(item, Message("RTSP/1.0 404 Not Found"))
                 await self._writer.drain()
@@ -285,6 +331,9 @@ class _Connection:
             await self._writer.drain()
             if method.upper() == "TEARDOWN":
                 return
+            if method.upper() == "PLAY" and self._talk_channel is not None:
+                self._voice.announce()
+            item = await read(self._reader)
 
     def _path(self, uri: str) -> str | None:
         """What follows the token in the address, `None` without the right token."""
@@ -299,9 +348,7 @@ class _Connection:
         if self._talk_channel is not None and channel in (self._talk_channel, self._talk_channel + 1):
             audio = rtp_payload(packet[4:]) if channel == self._talk_channel else b""
             if audio and not SILENCE.issuperset(audio):
-                while self._audio.qsize() * len(audio) >= MAX_LATE:
-                    self._audio.get_nowait()  # late: the oldest is dropped rather than heard with a delay
-                self._audio.put_nowait(audio)
+                self._voice.put(audio)
         elif self._camera is not None:
             self._camera[1].write(packet)
             await self._camera[1].drain()

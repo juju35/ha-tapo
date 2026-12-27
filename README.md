@@ -134,7 +134,7 @@ The copies are plain files, `<folder>/<camera>/2026-12-23/10-15-00_10-16-02.mp4`
 2. Open the camera's live view, over HTTPS in a browser (browsers keep the microphone off otherwise)
 3. Press the microphone button and talk
 
-It needs the go2rtc that comes with Home Assistant, running on the same machine: with a go2rtc elsewhere, the button shows but nothing is heard. One person talks at a time per camera. The speaker is taken when a voice comes in and given back after 2 s without one.
+It needs the go2rtc that comes with Home Assistant, running on the same machine: with a go2rtc elsewhere, there is no button. One person talks at a time per camera. The speaker opens when the microphone is turned on or a voice comes in, and is given back after 2 s without one.
 
 ### Hubs and chimes
 

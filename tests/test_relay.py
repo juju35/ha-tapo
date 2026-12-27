@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.tapo_cameras.const import DOMAIN
-from custom_components.tapo_cameras.relay import Message, TalkRelay, authorization, read, rtp_payload
+from custom_components.tapo_cameras.relay import Message, TalkRelay, Voice, authorization, read, rtp_payload
 
 SDP = b"v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=control:track1\r\n"
 VOICE = bytes(range(160))
@@ -173,7 +173,7 @@ async def test_stream_passed_on_with_a_backchannel(relay: TalkRelay, camera_serv
     player.writer.write(_packet(4, b"\xd5" * 160) + _packet(1, b"report"))
     await _until(lambda: camera_server.packets)
     assert camera_server.packets == [_packet(1, b"report")]
-    assert FakeTalk.opened == 0
+    assert FakeTalk.heard == []
     player.writer.write(_packet(4, VOICE))
     await _until(lambda: FakeTalk.heard)
     assert FakeTalk.heard == [VOICE]
@@ -193,12 +193,52 @@ async def test_speaker_released_after_silence(relay: TalkRelay) -> None:
             await _until(lambda count=count: len(FakeTalk.heard) == count and FakeTalk.opened == 0)
 
 
+async def test_speaker_opens_with_the_microphone(relay: TalkRelay) -> None:
+    """Before the first word, and given back when none comes."""
+    with patch("custom_components.tapo_cameras.relay.TALK_READY", 0.1):
+        player = await Player(relay).connect()
+        await player.ask("SETUP", f"{player.url}/talk", Transport="RTP/AVP/TCP;unicast;interleaved=0-1")
+        assert FakeTalk.opened == 0
+        await player.ask("PLAY")
+        await _until(lambda: FakeTalk.opened == 1)
+        assert FakeTalk.heard == []
+        await _until(lambda: FakeTalk.opened == 0)
+
+
+def test_late_voice_dropped() -> None:
+    """The latest 0.5 s, and 1.5 s while the speaker opens."""
+    for opening, kept in ((False, 25), (True, 75)):
+        voice = Voice()
+        voice.opening = opening
+        for i in range(100):
+            voice.put(bytes([i]) * 160)
+        assert voice._queue.qsize() == kept
+        assert voice._queue.get_nowait() == bytes([100 - kept]) * 160
+
+
+async def test_camera_not_called_without_the_token(relay: TalkRelay, camera_server: RtspCamera) -> None:
+    silent = await Player(relay).connect()
+    wrong = await Player(relay).connect()
+    await wrong.ask("OPTIONS", re.sub(r"(rtsp://[^/]+)/.*", r"\1/guess/stream1", wrong.url))
+    assert camera_server.tasks == []
+    with patch("custom_components.tapo_cameras.relay.TIMEOUT", 0.05):
+        late = await Player(relay).connect()
+        assert await asyncio.wait_for(late.reader.read(), 5) == b""
+    silent.writer.close()
+
+
 async def test_refused_speaker_keeps_the_video(relay: TalkRelay, caplog: pytest.LogCaptureFixture) -> None:
     FakeTalk.error = RuntimeError("The camera speaker is already in use")
     player = await Player(relay).connect()
     await player.ask("SETUP", f"{player.url}/talk", Transport="RTP/AVP/TCP;unicast;interleaved=0-1")
-    player.writer.write(_packet(0, VOICE))
-    await _until(lambda: "already in use" in caplog.text)
+    caplog.set_level("DEBUG")
+    with patch("custom_components.tapo_cameras.relay.TALK_RETRY", 0.01):
+        for count in (1, 2, 3):
+            player.writer.write(_packet(0, VOICE))
+            await _until(lambda count=count: caplog.text.count("already in use") >= count)
+            await asyncio.sleep(0.05)
+    refusals = [record.levelname for record in caplog.records if "already in use" in record.getMessage()]
+    assert refusals == ["WARNING", "DEBUG", "DEBUG"]
     assert (await player.ask("OPTIONS")).status == 200
 
 
@@ -251,12 +291,12 @@ async def test_source_of_the_live_view(
     """Through the relay when the live view has a microphone and go2rtc is on this machine."""
     entity_id = er.async_get(hass).async_get_entity_id("camera", DOMAIN, "aa:bb:cc:dd:ee:ff_camera")
     camera = next(e for e in hass.data["camera"].entities if e.entity_id == entity_id)
-    assert camera.camera_entity_capabilities.two_way_audio
+    assert not camera.camera_entity_capabilities.two_way_audio  # no go2rtc
     hass.data["go2rtc"] = SimpleNamespace(url=go2rtc)
-    capabilities = SimpleNamespace(two_way_audio=live_microphone)
+    assert camera.camera_entity_capabilities.two_way_audio is ("localhost" in go2rtc)
     direct = "rtsp://camuser:cam-secret@192.168.1.15:554/stream1"
     with (
-        patch.object(type(camera), "camera_capabilities", capabilities),
+        patch("homeassistant.components.labs.async_is_preview_feature_enabled", return_value=live_microphone),
         patch.object(TalkRelay, "url", lambda self, path: f"rtsp://127.0.0.1:1/token/{path}"),
     ):
         source = await async_get_stream_source(hass, entity_id)
