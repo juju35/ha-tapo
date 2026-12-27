@@ -23,6 +23,9 @@ ON_VALUES = frozenset({"on", "1", 1})
 SENSITIVITY_PERCENT = {"low": 20, "normal": 50, "high": 80}
 SENSITIVITY_OPTIONS = ["off", "low", "normal", "high"]
 
+# Mains-powered models with two lenses: the C840, and the C2xxD / C5xxD (C246D, C545D…).
+_DUAL_LENS = re.compile(r"^(?:C840|C[25]\d\dD)\b", re.IGNORECASE)
+
 _SIZE = re.compile(r"^\s*(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>[KMGT]?i?B)\s*$", re.IGNORECASE)
 _UNIT_BYTES = {"B": 1, "KB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12}
 
@@ -144,6 +147,15 @@ class TapoData:
     @property
     def basic_info(self) -> dict[str, Any]:
         return device_info(self.get("getDeviceInfo") or self.get("get_device_info") or {})
+
+    @property
+    def dual_lens(self) -> bool:
+        """A wide-angle and a telephoto lens, each with its own streams."""
+        return bool(_DUAL_LENS.match(str(self.basic_info.get("device_model") or "")))
+
+    @property
+    def speaker(self) -> bool:
+        return self.has("getAudioConfig", "audio_config", "speaker")
 
     @property
     def mac(self) -> str | None:

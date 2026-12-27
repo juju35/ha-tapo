@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 - 2026-12-27
+
+### Features
+- **Dual-lens cameras** (C840, C246D and the other wired C2xxD / C5xxD): the telephoto lens gets its own camera entity, `camera.<name>_telephoto`, next to the wide-angle one. Stream quality, privacy mode and pan/tilt are shared by both.
+- **Talk through the camera** from Home Assistant's live view, on the cameras with a speaker: needs Home Assistant 2026.11 or newer and its preview feature **Settings → System → Labs → Two-way audio**. The video is not re-encoded.
+
 ## 1.6.5 - 2026-12-25
 
 ### Fixes

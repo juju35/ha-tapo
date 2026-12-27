@@ -9,12 +9,14 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from homeassistant.components.camera import async_get_stream_source
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.tapo_cameras.const import DOMAIN, EXTRA_REQUESTS
 from custom_components.tapo_cameras.diagnostics import async_get_config_entry_diagnostics
+from custom_components.tapo_cameras.model import TapoData
 
 from .conftest import FakeCamera
 
@@ -92,6 +94,46 @@ async def test_night_light_state_and_brightness(
     await hass.services.async_call("light", "turn_off", {"entity_id": light}, blocking=True)
     baby.tapo.manualNightlightOp.assert_called_with(False)
     assert hass.states.get(light).state == "off"
+
+
+async def test_telephoto_lens(hass: HomeAssistant, baby_loaded: MockConfigEntry) -> None:
+    """Two lenses, two cameras: the quality is shared, each has its own streams."""
+    wide, tele = _entity_id(hass, "camera", "camera"), _entity_id(hass, "camera", "telephoto")
+    assert tele == f"{wide}_telephoto"
+    base = "rtsp://camuser:cam-secret@192.168.1.15:554"
+    assert await async_get_stream_source(hass, wide) == f"{base}/stream1"
+    assert await async_get_stream_source(hass, tele) == f"{base}/stream6"
+
+    quality = _entity_id(hass, "select", "stream_quality")
+    await hass.services.async_call("select", "select_option", {"entity_id": quality, "option": "sd"}, blocking=True)
+    assert await async_get_stream_source(hass, wide) == f"{base}/stream2"
+    assert await async_get_stream_source(hass, tele) == f"{base}/stream7"
+
+    await hass.services.async_call("camera", "turn_off", {"entity_id": tele}, blocking=True)
+    for camera in (wide, tele):
+        assert hass.states.get(camera).attributes["privacy_mode"] is True
+
+
+async def test_no_telephoto_camera_with_one_lens(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
+    assert _entity_id(hass, "camera", "camera")
+    assert _entity_id(hass, "camera", "telephoto") is None
+
+
+@pytest.mark.parametrize(
+    ("model", "dual"),
+    [
+        ("C840", True),
+        ("C246D", True),
+        ("C545D", True),
+        ("C225", False),
+        ("C210", False),
+        ("D235", False),
+        (None, False),
+    ],
+)
+def test_dual_lens_models(model: str | None, dual: bool) -> None:
+    info = {"device_info": {"basic_info": {"device_model": model}}}
+    assert TapoData(raw={"getDeviceInfo": [info]}).dual_lens is dual
 
 
 async def test_no_spotlight_without_white_lamp(hass: HomeAssistant, baby_loaded: MockConfigEntry) -> None:

@@ -97,6 +97,7 @@ def test_every_translation_key_is_used() -> None:
     from custom_components.tapo_cameras import (
         binary_sensor,
         button,
+        camera,
         light,
         number,
         select,
@@ -111,6 +112,7 @@ def test_every_translation_key_is_used() -> None:
     used = {
         "binary_sensor": {*binary_sensor.DETECTIONS, "detection", binary_sensor.SUBSCRIPTION.translation_key},
         "button": {d.translation_key for d in (*button.BUTTONS, button.SYNC_CLOCK)} | {"chime_play"},
+        "camera": {camera.TELEPHOTO.translation_key},
         "light": {d.translation_key for d in light.LIGHTS} | {light.NIGHT_LIGHT.translation_key},
         "number": {d.translation_key for d in (*number.NUMBERS, *number.HUB_NUMBERS, number.MOVE_ANGLE)}
         | {"chime_volume", "chime_duration", "chime_play_volume", "chime_play_duration"},

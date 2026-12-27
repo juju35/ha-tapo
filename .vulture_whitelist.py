@@ -86,3 +86,4 @@ url  # unused variable (custom_components/tapo_cameras/recordings.py:331), read 
 _._attr_translation_placeholders  # unused attribute (custom_components/tapo_cameras/chime.py:54), read by Home Assistant
 _.timeCorrection  # unused attribute (custom_components/tapo_cameras/clock.py:143), read by the library
 _.async_set_value  # unused method (custom_components/tapo_cameras/text.py:35), called by Home Assistant
+_.camera_entity_capabilities  # unused property (custom_components/tapo_cameras/camera.py:168), called by Home Assistant

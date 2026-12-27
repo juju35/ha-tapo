@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 import voluptuous as vol
+from homeassistant.components import camera as camera_component
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
@@ -43,7 +45,13 @@ from .coordinator import TapoCoordinator
 from .events import OnvifEvents
 from .model import is_hub
 from .recordings import Recordings, RecordingView
+from .relay import TalkRelay
 from .sounds import SoundDetections
+
+_LOGGER = logging.getLogger(__name__)
+
+# Home Assistant 2026.11+: the microphone in the live view (preview feature "Two-way audio").
+TWO_WAY_AUDIO = hasattr(camera_component, "CameraEntityCapabilities")
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
@@ -109,6 +117,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: TapoConfigEntry) -> bool
             hold=options.get(CONF_DETECTION_HOLD, DEFAULT_DETECTION_HOLD),
         )
         coordinator.events.async_start()
+
+    if TWO_WAY_AUDIO and coordinator.has_video and coordinator.data.speaker:
+        relay = TalkRelay(hass, client, data[CONF_USERNAME], data[CONF_PASSWORD])
+        try:
+            await relay.async_start()
+        except OSError as err:
+            _LOGGER.warning("Talking through %s is not available: %s", data[CONF_HOST], err)
+        else:
+            coordinator.relay = relay
+            entry.async_on_unload(relay.async_stop)
 
     await _async_add_children(hass, coordinator)
     for device in coordinator.devices:

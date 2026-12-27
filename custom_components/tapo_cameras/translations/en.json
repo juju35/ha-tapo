@@ -248,6 +248,11 @@
         "name": "Duration to play"
       }
     },
+    "camera": {
+      "telephoto": {
+        "name": "Telephoto"
+      }
+    },
     "select": {
       "motion_detection": {
         "name": "Motion detection",

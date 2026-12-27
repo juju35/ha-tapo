@@ -1,4 +1,4 @@
-"""Camera: one entity, its RTSP stream in the quality chosen with the "stream quality" select.
+"""Camera: one entity per lens, its RTSP stream in the quality chosen with the "stream quality" select.
 
 Turning it off turns privacy mode on. In privacy mode the camera sends no video: the entity stays
 on, without live stream, and shows a crossed-out camera instead of a snapshot.
@@ -7,11 +7,13 @@ on, without live stream, and shows a crossed-out camera instead of a snapshot.
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from pathlib import Path
 from time import monotonic
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
+from homeassistant.components import camera as camera_component
 from homeassistant.components.camera import Camera, CameraEntityDescription, CameraEntityFeature
 from homeassistant.components.ffmpeg import async_get_image
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
@@ -31,22 +33,39 @@ from .const import (
     DEFAULT_RTSP_TRANSPORT,
     SNAPSHOT_CACHE,
     STREAM_PATHS,
+    TELEPHOTO_STREAM_PATHS,
 )
 from .coordinator import TapoCoordinator
 from .entity import TapoEntity
 from .model import TapoData, is_on
+from .relay import TalkRelay
 
 PARALLEL_UPDATES = 0
+
+# Set while Home Assistant's HLS stream (also recordings and stills) asks for its source: it carries no microphone.
+_DIRECT: ContextVar[bool] = ContextVar("tapo_cameras_direct", default=False)
 
 PRIVACY = ("getLensMaskConfig", "lens_mask", "lens_mask_info", "enabled")
 
 
 # The device's main entity: named after the camera.
 CAMERA = CameraEntityDescription(key="camera", name=None)
+# The second lens of a dual-lens camera; privacy mode, quality and pan/tilt are the device's.
+TELEPHOTO = CameraEntityDescription(key="telephoto", translation_key="telephoto")
 
 
 def _privacy(data: TapoData) -> bool | None:
     return is_on(data.get(*PRIVACY))
+
+
+def _microphone_enabled(hass: HomeAssistant) -> bool:
+    """The preview feature "Two-way audio" of Home Assistant is turned on, or no longer a preview."""
+    feature = getattr(camera_component.const, "PREVIEW_FEATURE_TWO_WAY_AUDIO", None)
+    if feature is None:
+        return True
+    from homeassistant.components.labs import async_is_preview_feature_enabled  # noqa: PLC0415 - not in 2025.8
+
+    return async_is_preview_feature_enabled(hass, camera_component.DOMAIN, feature)
 
 
 PRIVACY_IMAGE = Path(__file__).parent / "privacy.jpg"
@@ -56,13 +75,19 @@ class TapoCamera(TapoEntity, Camera):
     _attr_brand = "TP-Link"
     _privacy_image: bytes | None = None
 
-    def __init__(self, coordinator: TapoCoordinator) -> None:
-        TapoEntity.__init__(self, coordinator, CAMERA)
+    def __init__(
+        self,
+        coordinator: TapoCoordinator,
+        description: CameraEntityDescription = CAMERA,
+        paths: dict[str, str] = STREAM_PATHS,
+    ) -> None:
+        TapoEntity.__init__(self, coordinator, description)
         Camera.__init__(self)
         entry = coordinator.config_entry
         user = quote(entry.data[CONF_USERNAME], safe="")
         password = quote(entry.data[CONF_PASSWORD], safe="")
         self._base_url = f"rtsp://{user}:{password}@{entry.data[CONF_HOST]}:{DEFAULT_RTSP_PORT}/"
+        self._paths = paths
         self._quality = coordinator.stream_quality
         self._snapshot_lock = asyncio.Lock()
         self._snapshot: tuple[tuple[str, int | None, int | None], float, bytes] | None = None
@@ -71,7 +96,7 @@ class TapoCamera(TapoEntity, Camera):
 
     @property
     def _url(self) -> str:
-        return self._base_url + STREAM_PATHS[self.coordinator.stream_quality]
+        return self._base_url + self._paths[self.coordinator.stream_quality]
 
     @property
     def privacy(self) -> bool:
@@ -125,7 +150,31 @@ class TapoCamera(TapoEntity, Camera):
         return bool(is_on(self.data.get("getDetectionConfig", "motion_detection", "motion_det", "enabled")))
 
     async def stream_source(self) -> str | None:
-        return None if self.privacy else self._url
+        if self.privacy:
+            return None
+        # Not from camera_capabilities: without microphone until go2rtc is known, they would give it the direct address
+        # first, and a preloaded stream would keep that connection to the camera next to the relay's.
+        if (relay := self._relay) is None or _DIRECT.get() or not _microphone_enabled(self.hass):
+            return self._url
+        return relay.url(self._paths[self.coordinator.stream_quality]) or self._url
+
+    @property
+    def _relay(self) -> TalkRelay | None:
+        """The relay, when go2rtc can reach it: it is on this machine only."""
+        host = urlsplit(getattr(self.hass.data.get("go2rtc"), "url", "")).hostname
+        return self.coordinator.relay if host in ("localhost", "127.0.0.1", "::1") else None
+
+    @property
+    def camera_entity_capabilities(self) -> Any:
+        """Read by Home Assistant 2026.11+ only: whether the live view gets a microphone button."""
+        return camera_component.CameraEntityCapabilities(two_way_audio=self._relay is not None)
+
+    async def async_create_stream(self) -> Any:
+        token = _DIRECT.set(True)
+        try:
+            return await super().async_create_stream()
+        finally:
+            _DIRECT.reset(token)
 
     async def async_camera_image(self, width: int | None = None, height: int | None = None) -> bytes | None:
         """The crossed-out camera in privacy mode, otherwise a still from ffmpeg.
@@ -205,7 +254,10 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     if coordinator.has_video:
-        async_add_entities([TapoCamera(coordinator)])
+        cameras = [TapoCamera(coordinator)]
+        if coordinator.data.dual_lens:
+            cameras.append(TapoCamera(coordinator, TELEPHOTO, TELEPHOTO_STREAM_PATHS))
+        async_add_entities(cameras)
     if not hasattr(service, "async_register_platform_entity_service"):
         from . import ENTITY_SERVICES  # noqa: PLC0415
 

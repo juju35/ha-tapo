@@ -67,6 +67,21 @@ def no_deprecated_calls():
     assert not recorder.messages, "\n".join(recorder.messages)
 
 
+@pytest.fixture
+def real_relay() -> None:
+    """For the tests of the relay itself: let it listen."""
+
+
+@pytest.fixture(autouse=True)
+def no_relay(request: pytest.FixtureRequest):
+    """No real port opened for the microphone."""
+    if "real_relay" in request.fixturenames:
+        yield
+        return
+    with patch("custom_components.tapo_cameras.relay.TalkRelay.async_start"):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def no_onvif():
     """No real ONVIF connection: a subscription that never comes up (tests/test_events.py fakes one)."""

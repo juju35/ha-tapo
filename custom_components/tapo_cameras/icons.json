@@ -1,5 +1,10 @@
 {
   "entity": {
+    "camera": {
+      "telephoto": {
+        "default": "mdi:telescope"
+      }
+    },
     "binary_sensor": {
       "event_subscription": {
         "default": "mdi:access-point-network"
