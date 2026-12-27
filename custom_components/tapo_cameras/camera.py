@@ -7,11 +7,13 @@ on, without live stream, and shows a crossed-out camera instead of a snapshot.
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from pathlib import Path
 from time import monotonic
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
+from homeassistant.components import camera as camera_component
 from homeassistant.components.camera import Camera, CameraEntityDescription, CameraEntityFeature
 from homeassistant.components.ffmpeg import async_get_image
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
@@ -38,6 +40,9 @@ from .entity import TapoEntity
 from .model import TapoData, is_on
 
 PARALLEL_UPDATES = 0
+
+# Set while Home Assistant's HLS stream (also recordings and stills) asks for its source: it carries no microphone.
+_DIRECT: ContextVar[bool] = ContextVar("tapo_cameras_direct", default=False)
 
 PRIVACY = ("getLensMaskConfig", "lens_mask", "lens_mask_info", "enabled")
 
@@ -76,6 +81,8 @@ class TapoCamera(TapoEntity, Camera):
         self._snapshot_lock = asyncio.Lock()
         self._snapshot: tuple[tuple[str, int | None, int | None], float, bytes] | None = None
         self._extra_arguments: str = entry.options.get(CONF_EXTRA_FFMPEG_ARGS, "")
+        if coordinator.relay is not None:
+            self._attr_camera_entity_capabilities = camera_component.CameraEntityCapabilities(two_way_audio=True)
         self.stream_options[CONF_RTSP_TRANSPORT] = entry.options.get(CONF_RTSP_TRANSPORT, DEFAULT_RTSP_TRANSPORT)
 
     @property
@@ -134,7 +141,26 @@ class TapoCamera(TapoEntity, Camera):
         return bool(is_on(self.data.get("getDetectionConfig", "motion_detection", "motion_det", "enabled")))
 
     async def stream_source(self) -> str | None:
-        return None if self.privacy else self._url
+        if self.privacy:
+            return None
+        relay = self.coordinator.relay
+        # Through the relay only when the live view has a microphone: over WebRTC, with the preview feature turned on.
+        if relay is None or _DIRECT.get() or not self.camera_capabilities.two_way_audio or not self._local_player:
+            return self._url
+        return relay.url(self._paths[self.coordinator.stream_quality]) or self._url
+
+    @property
+    def _local_player(self) -> bool:
+        """The relay is on this machine only: a go2rtc on another one can't reach it."""
+        config = self.hass.data.get("go2rtc")
+        return urlsplit(getattr(config, "url", "")).hostname in ("localhost", "127.0.0.1", "::1")
+
+    async def async_create_stream(self) -> Any:
+        token = _DIRECT.set(True)
+        try:
+            return await super().async_create_stream()
+        finally:
+            _DIRECT.reset(token)
 
     async def async_camera_image(self, width: int | None = None, height: int | None = None) -> bytes | None:
         """The crossed-out camera in privacy mode, otherwise a still from ffmpeg.

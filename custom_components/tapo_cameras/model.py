@@ -154,6 +154,10 @@ class TapoData:
         return bool(_DUAL_LENS.match(str(self.basic_info.get("device_model") or "")))
 
     @property
+    def speaker(self) -> bool:
+        return self.has("getAudioConfig", "audio_config", "speaker")
+
+    @property
     def mac(self) -> str | None:
         mac = self.basic_info.get("mac")
         return mac.replace("-", ":").lower() if isinstance(mac, str) else None
