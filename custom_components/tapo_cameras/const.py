@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "tapo_cameras"
-VERSION: Final = "1.6.5"
+VERSION: Final = "1.7.0"
 
 CONF_CLOUD_PASSWORD: Final = "cloud_password"
 CONF_CONTROL_PORT: Final = "control_port"
@@ -60,6 +60,8 @@ DEFAULT_RTSP_TRANSPORT: Final = "tcp"
 RTSP_TRANSPORTS: Final = ["tcp", "udp", "udp_multicast", "http"]
 # Stream quality → RTSP path.
 STREAM_PATHS: Final = {"hd": "stream1", "sd": "stream2"}
+# The same for the telephoto lens of a dual-lens camera; the wide-angle one is on the usual paths.
+TELEPHOTO_STREAM_PATHS: Final = {"hd": "stream6", "sd": "stream7"}
 DEFAULT_STREAM_QUALITY: Final = "hd"
 
 # Control requests: the camera account is for RTSP/ONVIF, the control API logs in as "admin"

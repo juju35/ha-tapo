@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 - 2026-12-27
+
+### Features
+- **Dual-lens cameras** (C840, C246D and the other wired C2xxD / C5xxD): the telephoto lens gets its own camera entity, `camera.<name>_telephoto`, next to the wide-angle one. Stream quality, privacy mode and pan/tilt are shared by both.
+
 ## 1.6.5 - 2026-12-25
 
 ### Fixes

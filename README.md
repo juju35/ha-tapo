@@ -23,6 +23,7 @@ Home Assistant integration for TP-Link Tapo cameras, fully local: live stream, p
 ## Features
 
 - **One camera entity** per camera, with a **Stream quality** select (HD or SD) that switches the running stream; turning the camera off turns privacy mode on
+- **Dual-lens cameras** (C840, C246D…): the telephoto lens has a camera entity of its own, next to the wide-angle one, so both can be watched together; privacy mode, stream quality and pan/tilt are shared
 - **Privacy mode shown**: the camera displays a large crossed-out camera instead of a black or frozen picture, and its live stream stops until privacy mode is turned off
 - **Detection sensors created at setup**, for every detection the camera supports (motion, person, vehicle, pet, line crossing, tamper, baby crying, barking, meowing, glass break, package), before any event happens; a detection the camera reports and this integration doesn't know yet gets a sensor too
 - **Events that survive reboots**: the camera's ONVIF event subscription is renewed before it expires and created again, with a backoff, when the camera drops it; a pull the camera cuts is pulled again (and shortened if the camera doesn't hold long pulls), and a lost subscription is replaced at once, so the sensors only turn unavailable when the camera can't be reached; a **Detection events** sensor shows whether the subscription is up
@@ -139,6 +140,7 @@ The camera entity is named after the camera; the others are named after what the
 | Entity | Notes |
 |---|---|
 | `camera.<name>` | Stream in the quality of `select.<name>_stream_quality`; turn on/off = privacy mode; in privacy mode, no live stream and a crossed-out camera as picture; attributes `stream_quality`, `privacy_mode` |
+| `camera.<name>_telephoto` | Telephoto lens of a dual-lens camera, with the same quality, privacy mode and actions; `camera.<name>` is the wide-angle lens |
 | `binary_sensor.<name>_motion`, `_person`, `_vehicle`… | From the event subscription; unavailable only while it is down; attribute `last_change` |
 | `binary_sensor.<name>_detection_events` | Subscription state; attributes `last_error`, `messages` |
 | `select.<name>_<type>_detection` | `off`, `low`, `normal`, `high` |
@@ -189,7 +191,7 @@ data:
 ## How it works
 
 - Settings: the camera's local API on port 443, signed in as `admin` with the Tapo account password (the camera's own rule), through the `pytapo` library. Every refresh is one batched request (unused requests left out, slow and unsupported ones every 10 minutes); every call goes through one queue per camera, run in the executor; a request that timed out is not retried at once, as it may still be running
-- Stream: RTSP on port 554 with the camera account (`stream1` = HD, `stream2` = SD). Snapshots are taken from the running stream when there is one, so they don't use one of the camera's two stream slots
+- Stream: RTSP on port 554 with the camera account (`stream1` = HD, `stream2` = SD; `stream6` and `stream7` for the telephoto lens of a dual-lens camera). Snapshots are taken from the running stream when there is one, so they don't use one of the camera's two stream slots
 - Recordings: listed through the local API, then copied over port 8800 with the Tapo account password, one at a time per camera, and turned into MP4 with FFmpeg without re-encoding the video
 - Detections: ONVIF pull point on port 2020 with the camera account, pulled every 20 s at most (the camera answers as soon as something happens), subscription renewed before it expires
 - Sound detections (baby crying, barking, meowing, glass break): the cameras don't send them through ONVIF, so the local API is asked every 5 s, while at least one of them is turned on, for the latest detections listed on the SD card and for the last alarm. **Without an SD card they may not be detected**: the C840 calls every last alarm "motion", so its baby crying sensor needs a card

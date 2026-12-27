@@ -1,4 +1,4 @@
-"""Camera: one entity, its RTSP stream in the quality chosen with the "stream quality" select.
+"""Camera: one entity per lens, its RTSP stream in the quality chosen with the "stream quality" select.
 
 Turning it off turns privacy mode on. In privacy mode the camera sends no video: the entity stays
 on, without live stream, and shows a crossed-out camera instead of a snapshot.
@@ -31,6 +31,7 @@ from .const import (
     DEFAULT_RTSP_TRANSPORT,
     SNAPSHOT_CACHE,
     STREAM_PATHS,
+    TELEPHOTO_STREAM_PATHS,
 )
 from .coordinator import TapoCoordinator
 from .entity import TapoEntity
@@ -43,6 +44,8 @@ PRIVACY = ("getLensMaskConfig", "lens_mask", "lens_mask_info", "enabled")
 
 # The device's main entity: named after the camera.
 CAMERA = CameraEntityDescription(key="camera", name=None)
+# The second lens of a dual-lens camera; privacy mode, quality and pan/tilt are the device's.
+TELEPHOTO = CameraEntityDescription(key="telephoto", translation_key="telephoto")
 
 
 def _privacy(data: TapoData) -> bool | None:
@@ -56,13 +59,19 @@ class TapoCamera(TapoEntity, Camera):
     _attr_brand = "TP-Link"
     _privacy_image: bytes | None = None
 
-    def __init__(self, coordinator: TapoCoordinator) -> None:
-        TapoEntity.__init__(self, coordinator, CAMERA)
+    def __init__(
+        self,
+        coordinator: TapoCoordinator,
+        description: CameraEntityDescription = CAMERA,
+        paths: dict[str, str] = STREAM_PATHS,
+    ) -> None:
+        TapoEntity.__init__(self, coordinator, description)
         Camera.__init__(self)
         entry = coordinator.config_entry
         user = quote(entry.data[CONF_USERNAME], safe="")
         password = quote(entry.data[CONF_PASSWORD], safe="")
         self._base_url = f"rtsp://{user}:{password}@{entry.data[CONF_HOST]}:{DEFAULT_RTSP_PORT}/"
+        self._paths = paths
         self._quality = coordinator.stream_quality
         self._snapshot_lock = asyncio.Lock()
         self._snapshot: tuple[tuple[str, int | None, int | None], float, bytes] | None = None
@@ -71,7 +80,7 @@ class TapoCamera(TapoEntity, Camera):
 
     @property
     def _url(self) -> str:
-        return self._base_url + STREAM_PATHS[self.coordinator.stream_quality]
+        return self._base_url + self._paths[self.coordinator.stream_quality]
 
     @property
     def privacy(self) -> bool:
@@ -205,7 +214,10 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     if coordinator.has_video:
-        async_add_entities([TapoCamera(coordinator)])
+        cameras = [TapoCamera(coordinator)]
+        if coordinator.data.dual_lens:
+            cameras.append(TapoCamera(coordinator, TELEPHOTO, TELEPHOTO_STREAM_PATHS))
+        async_add_entities(cameras)
     if not hasattr(service, "async_register_platform_entity_service"):
         from . import ENTITY_SERVICES  # noqa: PLC0415
 
