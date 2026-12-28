@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.2 - 2026-12-28
+
+### Fixes
+- **Cameras behind a hub missing from the media browser**: a hub that refuses to tell its storage, like an H200 on firmware 1.7.7, was taken for one without an SD card. Its cameras are now listed, and left out only when the hub says that its slot is empty (#48).
+- **Recordings that can't be listed**: the reason is written in the debug log.
+
 ## 1.7.1 - 2026-12-28
 
 ### Fixes

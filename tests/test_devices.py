@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import copy
+import logging
 from datetime import timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from zoneinfo import available_timezones
 
 import pytest
+from homeassistant.components.media_player import BrowseError
+from homeassistant.components.media_source import async_browse_media
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
@@ -332,6 +335,33 @@ async def test_hub_recordings(hass: HomeAssistant, hub: FakeCamera, no_account: 
     assert not no_account.runtime_data.recordings.available
     hub.child.getRecordingsList.return_value = [{"search_results_1": {"date": "20261222"}}]
     assert await recordings.async_days() == ["2026-12-22"]
+
+
+async def test_hub_recordings_storage_not_told(
+    hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigEntry, caplog: pytest.LogCaptureFixture
+) -> None:
+    """#48: an H200 that refuses the storage requests still has its cameras in the media browser."""
+    hub.state["getHubStorage"] = [False]
+    hub.state["getSdCardStatus"] = [False]
+    await _setup(hass, no_account)
+    assert {"getHubStorage", "getSdCardStatus"} <= no_account.runtime_data.unsupported
+    recordings = no_account.runtime_data.children[0].recordings
+    assert recordings.available
+    assert [node.title for node in (await async_browse_media(hass, f"media-source://{DOMAIN}")).children] == ["Garden"]
+    # What fails when it is opened is in the debug log.
+    hub.child.getRecordingsList.side_effect = Exception("Error: busy")
+    caplog.set_level(logging.DEBUG, "custom_components.tapo_cameras")
+    with pytest.raises(BrowseError):
+        await async_browse_media(hass, f"media-source://{DOMAIN}/{recordings.key}")
+    assert "Recordings of Garden not listed" in caplog.text
+
+
+async def test_hub_recordings_empty_slot(hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigEntry) -> None:
+    """A hub that tells its slot is empty: nothing to browse."""
+    hub.state["getHubStorage"] = [False]
+    hub.state["getSdCardStatus"] = [{"harddisk_manage": {"hd_info": [{"hd_info_1": {"status": "offline"}}]}}]
+    await _setup(hass, no_account)
+    assert not no_account.runtime_data.children[0].recordings.available
 
 
 async def test_hub_recordings_year_by_year(
