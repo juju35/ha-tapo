@@ -15,6 +15,7 @@ import re
 import shutil
 import stat
 import struct
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -30,7 +31,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 from pytapo import Tapo
+from pytapo.media_stream._utils import StreamType
 from pytapo.media_stream.downloader import Downloader
+from pytapo.media_stream.session import HttpMediaSession
 
 from .api import TapoError
 from .const import (
@@ -43,6 +46,7 @@ from .const import (
     RECORDING_MAX_LENGTH,
     RECORDING_SETTLE,
     RECORDINGS_CACHE_LIMIT,
+    RECORDINGS_HUB_YEARS,
     RECORDINGS_LIST_CACHE,
     RECORDINGS_SYNC_INTERVAL,
     RECORDINGS_SYNC_TRIES,
@@ -102,6 +106,39 @@ def folder_allowed(hass: HomeAssistant, folder: str) -> bool:
     )
 
 
+class HubCamera:
+    """A camera behind a hub, asked for its recordings the way recent hub firmwares want it.
+
+    They send nothing for the library's own request (`type=sdvod`): theirs names the camera by its MAC address.
+    """
+
+    def __init__(self, tapo: Tapo, mac: str) -> None:
+        self._tapo = tapo
+        self._mac = mac
+        self.downloader: Downloader | None = None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._tapo, name)
+
+    def getMediaSession(self, stream_type: StreamType, start_time: str = "") -> HttpMediaSession:  # noqa: N802
+        if getattr(self.downloader, "method", "download") != "download":
+            # The hub refused it: the library falls back to its older request.
+            return self._tapo.getMediaSession(stream_type, start_time)
+        return HttpMediaSession(
+            self._tapo.host,
+            self._tapo.cloudPassword,
+            self._tapo.superSecretKey,
+            self._tapo.getEncryptionMethod(),
+            port=self._tapo.streamPort,
+            query_params={
+                "camera_mac": self._mac,
+                "type": "download",
+                "playerId": self._tapo.playerID,
+                "media_type": 0,
+            },
+        )
+
+
 class Recordings:
     """The recordings of one camera."""
 
@@ -132,6 +169,8 @@ class Recordings:
         # Seconds the camera's clock is behind Home Assistant's.
         self._offset = 0
         self._failures: dict[Recording, int] = {}
+        # Behind a hub: whether it knows the newer download request; None until it was asked.
+        self._hub_download: bool | None = None
 
     def _directory(self) -> str:
         """The camera's own directory: its name, with its MAC address when another camera has the same."""
@@ -173,20 +212,34 @@ class Recordings:
         if (hit := self._lists.get(key)) is not None and monotonic() - hit[0] < RECORDINGS_LIST_CACHE:
             return hit[1]
         answer = await self._client.async_call(func)
-        self._lists[key] = (monotonic(), answer)
+        now = monotonic()
+        self._lists = {k: hit for k, hit in self._lists.items() if now - hit[0] < RECORDINGS_LIST_CACHE}
+        self._lists[key] = (now, answer)
         return answer
 
-    async def async_days(self) -> list[str]:
-        """The days with recordings (`2026-12-23`), the latest first."""
+    async def async_days(self, oldest: str | None = None) -> list[str]:
+        """The days with recordings (`2026-12-23`), the latest first; `oldest`: those before it may be left out."""
         # Tomorrow included: the camera's clock may be ahead of Home Assistant's.
-        last = (dt_util.now() + timedelta(days=1)).strftime("%Y%m%d")
-        answer = await self._async_cached("days", lambda tapo: tapo.getRecordingsList(end_date=last))
-        days = {
-            f"{date[:4]}-{date[4:6]}-{date[6:]}"
-            for item in _items(answer)
-            if isinstance(date := item.get("date"), str) and len(date) == 8 and date.isdigit()
-        }
-        return sorted(days, reverse=True)
+        last = dt_util.now() + timedelta(days=1)
+        if self._coordinator.hub is None:
+            end = f"{last:%Y%m%d}"
+            return _days(await self._async_cached("days", lambda tapo: tapo.getRecordingsList(end_date=end)))
+        # A hub gives up on a long search after about ten seconds, then answers nothing for a minute: one year at a
+        # time, the latest first.
+        days: list[str] = []
+        first = (oldest or "").replace("-", "")
+        for year in range(last.year, last.year - RECORDINGS_HUB_YEARS, -1):
+            start, end = max(f"{year}0101", first), min(f"{year}1231", f"{last:%Y%m%d}")
+            if start > end:
+                break
+            try:
+                days += _days(await self._async_cached(f"days {start} {end}", _search(start, end)))
+            except TapoError as err:
+                if not days:
+                    raise
+                _LOGGER.debug("Recordings of %s before %s not read: %s", self._client.host, year + 1, err)
+                break
+        return sorted(set(days), reverse=True)
 
     async def async_of_day(self, day: str) -> list[Recording]:
         """The recordings of a day, in order."""
@@ -256,10 +309,27 @@ class Recordings:
             task.add_done_callback(lambda _: self._tasks.pop(recording, None))
         return await asyncio.shield(task)
 
+    def _prepare(self, tapo: Tapo) -> tuple[Tapo | HubCamera, int | None, int]:
+        """What the download needs. Runs in the executor, in the camera's queue."""
+        tapo.getUserID()
+        rate = None
+        with contextlib.suppress(Exception):
+            rate = int(tapo.getAudioConfig()["audio_config"]["microphone"]["sampling_rate"]) * 1000
+        offset = int(tapo.getTimeCorrection() or 0)
+        if self._coordinator.hub is None:
+            return tapo, rate, offset
+        if self._hub_download is None:
+            try:
+                self._hub_download = _downloads(tapo)
+            except Exception as err:  # noqa: BLE001 - the older request, and asked again next time
+                _LOGGER.debug("Components of %s not read: %s", self.title, err)
+        mac = re.sub(r"[^0-9A-F]", "", str(self._coordinator.data.basic_info.get("mac")).upper())
+        return HubCamera(tapo, mac) if self._hub_download and len(mac) == 12 else tapo, rate, offset
+
     async def _async_download(self, recording: Recording, target: Path) -> Path:
         async with self._lock:
             # What the library would ask the camera while it streams, asked beforehand through the camera's queue.
-            tapo, rate, offset = await self._client.async_call(_prepare)
+            tapo, rate, offset = await self._client.async_call(self._prepare)
             self._offset = offset
             part = target.parent / f".{recording.name}"
             await self._hass.async_add_executor_job(_make_empty, part)
@@ -269,6 +339,8 @@ class Recordings:
                     tapo, recording.start, recording.end, offset, outputDirectory=str(part), fileName=target.name
                 )
                 downloader.audio_sample_rate = rate
+                if isinstance(tapo, HubCamera):
+                    tapo.downloader = downloader
                 async for status in downloader.download():
                     last = status
                 if not await self._hass.async_add_executor_job(_move, part / target.name, target):
@@ -298,7 +370,7 @@ class Recordings:
     async def _async_sync_once(self) -> None:
         oldest = f"{dt_util.now() - timedelta(days=self._days - 1):%Y-%m-%d}"
         await self._hass.async_add_executor_job(_purge, self._folder, oldest)
-        for day in await self.async_days():
+        for day in await self.async_days(oldest):
             if day < oldest:
                 break
             for recording in reversed(await self.async_of_day(day)):
@@ -321,12 +393,29 @@ def _items(answer: Any) -> list[dict[str, Any]]:
     ]
 
 
-def _prepare(tapo: Tapo) -> tuple[Tapo, int | None, int]:
-    tapo.getUserID()
-    rate = None
-    with contextlib.suppress(Exception):
-        rate = int(tapo.getAudioConfig()["audio_config"]["microphone"]["sampling_rate"]) * 1000
-    return tapo, rate, int(tapo.getTimeCorrection() or 0)
+def _days(answer: Any) -> list[str]:
+    days = {
+        f"{date[:4]}-{date[4:6]}-{date[6:]}"
+        for item in _items(answer)
+        if isinstance(date := item.get("date"), str) and len(date) == 8 and date.isdigit()
+    }
+    return sorted(days, reverse=True)
+
+
+def _search(start: str, end: str) -> Callable[[Tapo], Any]:
+    def ask(tapo: Tapo) -> Any:
+        try:
+            return tapo.getRecordingsList(start_date=start, end_date=end)
+        except KeyError:
+            return []  # a year without a recording: the hub leaves the results out
+
+    return ask
+
+
+def _downloads(tapo: Tapo) -> bool:
+    """The camera's recordings are sent by the hub's newer request."""
+    answer = tapo.executeFunction("getAppComponentList", {"app_component": {"name": "app_component_list"}})
+    return any(c.get("name") == "recordDownload" for c in answer["app_component"]["app_component_list"])
 
 
 def _first_file(paths: list[Path]) -> Path | None:
