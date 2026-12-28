@@ -212,7 +212,9 @@ class Recordings:
         if (hit := self._lists.get(key)) is not None and monotonic() - hit[0] < RECORDINGS_LIST_CACHE:
             return hit[1]
         answer = await self._client.async_call(func)
-        self._lists[key] = (monotonic(), answer)
+        now = monotonic()
+        self._lists = {k: hit for k, hit in self._lists.items() if now - hit[0] < RECORDINGS_LIST_CACHE}
+        self._lists[key] = (now, answer)
         return answer
 
     async def async_days(self, oldest: str | None = None) -> list[str]:
