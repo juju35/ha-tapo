@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- **Recordings of the cameras behind a hub** (H200, H500): their days are looked for one year at a time, over the last three years, because the hub gives up on a longer search; and they are copied with the request the recent hub firmwares expect (#48).
+
 ## 1.7.0 - 2026-12-27
 
 ### Features

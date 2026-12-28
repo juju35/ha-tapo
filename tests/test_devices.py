@@ -17,8 +17,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
+from pytapo.media_stream._utils import StreamType
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
+from custom_components.tapo_cameras.api import TapoError
 from custom_components.tapo_cameras.clock import ZONES, standard_offset
 from custom_components.tapo_cameras.const import CONF_CLOUD_PASSWORD, DOMAIN, FULL_REFRESH_INTERVAL
 
@@ -330,6 +332,95 @@ async def test_hub_recordings(hass: HomeAssistant, hub: FakeCamera, no_account: 
     assert not no_account.runtime_data.recordings.available
     hub.child.getRecordingsList.return_value = [{"search_results_1": {"date": "20261222"}}]
     assert await recordings.async_days() == ["2026-12-22"]
+
+
+async def test_hub_recordings_year_by_year(
+    hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigEntry, freezer: Any
+) -> None:
+    """#48: a hub gives up on a search that covers too many years."""
+    freezer.move_to("2026-12-23 11:00:00+00:00")
+    await _setup(hass, no_account)
+    recordings = no_account.runtime_data.children[0].recordings
+    found = {"2026": ["20261222", "20260102"], "2024": ["20241231"]}
+
+    def search(start_date: str, end_date: str) -> list[dict[str, Any]]:
+        # A year without a recording comes without its results.
+        return [{f"search_results_{i}": {"date": day}} for i, day in enumerate(found[start_date[:4]], 1)]
+
+    asked = hub.child.getRecordingsList
+    asked.side_effect = search
+    assert await recordings.async_days() == ["2026-12-22", "2026-01-02", "2024-12-31"], "an empty year in between"
+    assert [tuple(call.kwargs.values()) for call in asked.call_args_list] == [
+        ("20260101", "20261224"),
+        ("20250101", "20251231"),
+        ("20240101", "20241231"),
+    ]
+    # The copy of the last days doesn't look further.
+    asked.reset_mock()
+    await recordings.async_days("2026-12-17")
+    assert [tuple(call.kwargs.values()) for call in asked.call_args_list] == [("20261217", "20261224")]
+
+
+async def test_hub_recordings_of_the_past_not_read(
+    hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigEntry, freezer: Any
+) -> None:
+    freezer.move_to("2026-12-23 11:00:00+00:00")
+    await _setup(hass, no_account)
+    recordings = no_account.runtime_data.children[0].recordings
+    answers = [[{"search_results_1": {"date": "20261222"}}], Exception("Error: busy")]
+    hub.child.getRecordingsList.side_effect = answers
+    assert await recordings.async_days() == ["2026-12-22"], "this year's all the same"
+    recordings._lists.clear()
+    hub.child.getRecordingsList.side_effect = Exception("Error: busy")
+    with pytest.raises(TapoError):
+        await recordings.async_days()
+
+
+@pytest.mark.parametrize(
+    ("components", "mac", "newer"),
+    [
+        (["playback", "recordDownload"], "AA-BB-CC-00-11-22", True),
+        (["playback"], "AA-BB-CC-00-11-22", False),
+        (["recordDownload"], None, False),
+        (None, "AA-BB-CC-00-11-22", False),
+    ],
+)
+async def test_hub_download_request(
+    hass: HomeAssistant,
+    hub: FakeCamera,
+    no_account: MockConfigEntry,
+    components: list[str] | None,
+    mac: str | None,
+    newer: bool,
+) -> None:
+    """#48: recent hub firmwares send a recording for the request that names the camera by its MAC address."""
+    await _setup(hass, no_account)
+    device = no_account.runtime_data.children[0]
+    device.data.basic_info["mac"] = mac
+    child = hub.child
+    child.host, child.cloudPassword, child.superSecretKey = "192.0.2.1", "secret", ""
+    child.streamPort, child.playerID = 8800, "player"
+    child.getTimeCorrection.return_value = 3
+    listed = {"app_component": {"app_component_list": [{"name": name} for name in components or []]}}
+    child.executeFunction.side_effect = [listed] if components else Exception("Error: unknown method")
+    tapo, _, offset = await device.client.async_call(device.recordings._prepare)
+    assert offset == 3
+    assert (tapo is not child) is newer
+    if not newer:
+        return
+    assert tapo.getUserID is child.getUserID
+    assert tapo.getMediaSession(StreamType.Download).query_params == {
+        "camera_mac": "AABBCC001122",
+        "type": "download",
+        "playerId": "player",
+        "media_type": 0,
+    }
+    # Refused by the hub: the library asks again its older way.
+    tapo.downloader = MagicMock(method="playback")
+    assert tapo.getMediaSession(StreamType.Download) is child.getMediaSession.return_value
+    # The components are asked for once.
+    await device.client.async_call(device.recordings._prepare)
+    assert [call.args[0] for call in child.executeFunction.call_args_list].count("getAppComponentList") == 1
 
 
 async def test_hub_camera_asleep(hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigEntry) -> None:
