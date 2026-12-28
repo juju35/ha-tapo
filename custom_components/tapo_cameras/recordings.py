@@ -188,18 +188,21 @@ class Recordings:
     @property
     def available(self) -> bool:
         """There is an SD card, the camera's own or the hub's: an empty slot is listed too, as an offline card."""
-        hub = self._coordinator.hub.data if self._coordinator.hub else None
-        disks = self._coordinator.data.disks + (hub.disks if hub else [])
-        storage = bool(hub and hub.get("getHubStorage"))
-        return self.has_slot and (storage or any(disk.get("status") != "offline" for disk in disks))
+        disks = self._coordinator.data.disks
+        if self._coordinator.hub is not None:
+            hub = self._coordinator.hub.data
+            disks = disks + hub.disks
+            # Some hubs (H200 1.7.7) refuse to tell their storage: not knowing it is not having none.
+            if not disks or hub.get("getHubStorage"):
+                return True
+        return self.has_slot and any(disk.get("status") != "offline" for disk in disks)
 
     @property
     def has_slot(self) -> bool:
         """The camera, or its hub, takes an SD card, there or not."""
         if self._coordinator.hub is None:
             return bool(self._coordinator.data.disks) and is_camera(self._coordinator.data.basic_info)
-        hub = self._coordinator.hub.data
-        return bool(self._coordinator.data.disks or hub.disks or hub.get("getHubStorage"))
+        return True  # the hub's, whether or not it tells about it
 
     def allowed(self, user: User | None) -> bool:
         """Whether this user may see them. Home Assistant's own ones may: an automation, a speaker it plays on."""

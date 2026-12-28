@@ -6,6 +6,8 @@ entry id, followed by `.` and its own id when it is behind a hub.
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.components.media_player import BrowseError, MediaClass, MediaType
 from homeassistant.components.media_source import (
     BrowseMediaSource,
@@ -19,6 +21,8 @@ from homeassistant.core import HomeAssistant
 from .api import TapoError
 from .const import DOMAIN
 from .recordings import URL, Recordings, all_recordings, current_user, get_recordings, parse_name
+
+_LOGGER = logging.getLogger(__name__)
 
 MIME_TYPE = "video/mp4"
 
@@ -53,6 +57,7 @@ class TapoMediaSource(MediaSource):
                 return await self._day(key, day, recordings)
             days = await recordings.async_days()
         except TapoError as err:
+            _LOGGER.debug("Recordings of %s%s not listed: %r", recordings.title, f", {day}" if day else "", err)
             raise BrowseError(
                 translation_domain=DOMAIN,
                 translation_key="recordings_failed",
