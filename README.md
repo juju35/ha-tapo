@@ -138,7 +138,7 @@ It needs the go2rtc that comes with Home Assistant, running on the same machine:
 
 ### Hubs and chimes
 
-Added like a camera, with their own address and the Tapo account password only. The cameras behind a hub come with it: don't add them again. They have no RTSP stream, so no camera entity and no detection events; the battery ones are read every 5 minutes, and one that doesn't answer when Home Assistant starts is looked for again every 10 minutes. Their recordings on the hub's SD card are listed over the last three calendar years; the cameras are in the media browser unless the hub says that its slot is empty. The hub's sensors and buttons are left to other integrations.
+Added like a camera, with their own address and the Tapo account password only. The cameras behind a hub come with it: don't add them again. They have no RTSP stream, so no camera entity and no detection events; the battery ones are read every 5 minutes, and one that doesn't answer when Home Assistant starts is looked for again every 10 minutes. Their recordings on the hub's SD card are looked for month by month, over the last three calendar years: when the hub is slow, the oldest months may be missing from the list; the cameras are in the media browser unless the hub says that its slot is empty. The hub's sensors and buttons are left to other integrations.
 
 A chime's **Play** button uses the sound, volume and duration set next to it. A duration of 0 plays the sound once; otherwise it lasts from 5 to 30 s.
 

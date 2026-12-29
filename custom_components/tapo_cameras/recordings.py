@@ -15,6 +15,7 @@ import re
 import shutil
 import stat
 import struct
+from calendar import monthrange
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -46,6 +47,7 @@ from .const import (
     RECORDING_MAX_LENGTH,
     RECORDING_SETTLE,
     RECORDINGS_CACHE_LIMIT,
+    RECORDINGS_HUB_BUDGET,
     RECORDINGS_HUB_YEARS,
     RECORDINGS_LIST_CACHE,
     RECORDINGS_SYNC_INTERVAL,
@@ -227,20 +229,27 @@ class Recordings:
         if self._coordinator.hub is None:
             end = f"{last:%Y%m%d}"
             return _days(await self._async_cached("days", lambda tapo: tapo.getRecordingsList(end_date=end)))
-        # A hub gives up on a long search after about ten seconds, then answers nothing for a minute: one year at a
-        # time, the latest first.
+        # A hub gives up on a long search after about ten seconds, then answers nothing for a minute: one month at a
+        # time, the latest first. The other requests of the hub's queue go between two of them.
         days: list[str] = []
         first = (oldest or "").replace("-", "")
-        for year in range(last.year, last.year - RECORDINGS_HUB_YEARS, -1):
-            start, end = max(f"{year}0101", first), min(f"{year}1231", f"{last:%Y%m%d}")
+        began = monotonic()
+        for month in range(last.year * 12 + last.month - 1, (last.year - RECORDINGS_HUB_YEARS + 1) * 12 - 1, -1):
+            year, number = month // 12, month % 12 + 1
+            start = max(f"{year}{number:02}01", first)
+            end = min(f"{year}{number:02}{monthrange(year, number)[1]}", f"{last:%Y%m%d}")
             if start > end:
+                break
+            # Longer when nothing was found yet: the last recording may be months old.
+            if monotonic() - began > RECORDINGS_HUB_BUDGET * (1 if days else 3):
+                _LOGGER.debug("Recordings of %s: the hub is slow, those until %s are left out", self.title, end)
                 break
             try:
                 days += _days(await self._async_cached(f"days {start} {end}", _search(start, end)))
             except TapoError as err:
                 if not days:
                     raise
-                _LOGGER.debug("Recordings of %s before %s not read: %s", self._client.host, year + 1, err)
+                _LOGGER.debug("Recordings of %s until %s not read: %s", self.title, end, err)
                 break
         return sorted(set(days), reverse=True)
 
@@ -410,7 +419,7 @@ def _search(start: str, end: str) -> Callable[[Tapo], Any]:
         try:
             return tapo.getRecordingsList(start_date=start, end_date=end)
         except KeyError:
-            return []  # a year without a recording: the hub leaves the results out
+            return []  # a month without a recording: the hub leaves the results out
 
     return ask
 

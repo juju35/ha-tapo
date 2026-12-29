@@ -60,7 +60,8 @@ def classify(err: BaseException) -> TapoError:
     """Map a library exception (always a bare Exception) to a typed error."""
     if isinstance(err, TapoError):
         return err
-    message = str(err)
+    # A timeout has no text of its own.
+    message = str(err) or ("no answer in time" if isinstance(err, TimeoutError) else type(err).__name__)
     lowered = message.lower()
     if match := _SUSPENDED.search(message):
         return TapoSuspendedError(message, int(match.group(1)))

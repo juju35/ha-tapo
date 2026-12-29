@@ -45,6 +45,9 @@ RECORDINGS_CACHE_LIMIT: Final = 500_000_000
 RECORDINGS_LIST_CACHE: Final = 30.0
 # How far back the recordings of a camera behind a hub are looked for: calendar years, this one included.
 RECORDINGS_HUB_YEARS: Final = 3
+# Seconds after which the older months are left out, three times that while nothing was found: a slow hub would keep
+# the browser waiting.
+RECORDINGS_HUB_BUDGET: Final = 20.0
 # Seconds after its end from which a recording can be read, and the longest one believed.
 RECORDING_SETTLE: Final = 65
 RECORDING_MAX_LENGTH: Final = 86_400
