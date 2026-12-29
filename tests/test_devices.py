@@ -348,12 +348,14 @@ async def test_hub_recordings_storage_not_told(
     recordings = no_account.runtime_data.children[0].recordings
     assert recordings.available
     assert [node.title for node in (await async_browse_media(hass, f"media-source://{DOMAIN}")).children] == ["Garden"]
-    # What fails when it is opened is in the debug log.
-    hub.child.getRecordingsList.side_effect = Exception("Error: busy")
-    caplog.set_level(logging.DEBUG, "custom_components.tapo_cameras")
-    with pytest.raises(BrowseError):
-        await async_browse_media(hass, f"media-source://{DOMAIN}/{recordings.key}")
-    assert "Recordings of Garden not listed" in caplog.text
+    # What fails when it is opened is in the log, without debug logging; a timeout has no text of its own.
+    caplog.set_level(logging.WARNING, "custom_components.tapo_cameras")
+    for error, told in ((Exception("Error: busy"), "Error: busy"), (TimeoutError(), "no answer in time")):
+        hub.child.getRecordingsList.side_effect = error
+        with pytest.raises(BrowseError) as raised:
+            await async_browse_media(hass, f"media-source://{DOMAIN}/{recordings.key}")
+        assert raised.value.translation_placeholders == {"name": "Garden", "error": told}
+        assert f"Recordings of Garden not listed: {told}" in caplog.text
 
 
 async def test_hub_recordings_empty_slot(hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigEntry) -> None:
@@ -364,27 +366,30 @@ async def test_hub_recordings_empty_slot(hass: HomeAssistant, hub: FakeCamera, n
     assert not no_account.runtime_data.children[0].recordings.available
 
 
-async def test_hub_recordings_year_by_year(
+async def test_hub_recordings_month_by_month(
     hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigEntry, freezer: Any
 ) -> None:
-    """#48: a hub gives up on a search that covers too many years."""
+    """#48: a hub gives up on a search that covers too many days."""
     freezer.move_to("2026-12-23 11:00:00+00:00")
     await _setup(hass, no_account)
     recordings = no_account.runtime_data.children[0].recordings
-    found = {"2026": ["20261222", "20260102"], "2024": ["20241231"]}
+    found = {"202612": ["20261222"], "202601": ["20260102"], "202402": ["20240229"]}
 
     def search(start_date: str, end_date: str) -> list[dict[str, Any]]:
-        # A year without a recording comes without its results.
-        return [{f"search_results_{i}": {"date": day}} for i, day in enumerate(found[start_date[:4]], 1)]
+        # A month without a recording comes without its results.
+        return [{f"search_results_{i}": {"date": day}} for i, day in enumerate(found[start_date[:6]], 1)]
 
     asked = hub.child.getRecordingsList
     asked.side_effect = search
-    assert await recordings.async_days() == ["2026-12-22", "2026-01-02", "2024-12-31"], "an empty year in between"
-    assert [tuple(call.kwargs.values()) for call in asked.call_args_list] == [
-        ("20260101", "20261224"),
-        ("20250101", "20251231"),
-        ("20240101", "20241231"),
-    ]
+    assert await recordings.async_days() == ["2026-12-22", "2026-01-02", "2024-02-29"], "empty months in between"
+    periods = [tuple(call.kwargs.values()) for call in asked.call_args_list]
+    assert len(periods) == 36, "three calendar years"
+    assert (periods[0], periods[1], periods[-2], periods[-1]) == (
+        ("20261201", "20261224"),
+        ("20261101", "20261130"),
+        ("20240201", "20240229"),
+        ("20240101", "20240131"),
+    )
     # The copy of the last days doesn't look further.
     asked.reset_mock()
     await recordings.async_days("2026-12-17")
@@ -399,11 +404,37 @@ async def test_hub_recordings_of_the_past_not_read(
     recordings = no_account.runtime_data.children[0].recordings
     answers = [[{"search_results_1": {"date": "20261222"}}], Exception("Error: busy")]
     hub.child.getRecordingsList.side_effect = answers
-    assert await recordings.async_days() == ["2026-12-22"], "this year's all the same"
+    assert await recordings.async_days() == ["2026-12-22"], "this month's all the same"
     recordings._lists.clear()
     hub.child.getRecordingsList.side_effect = Exception("Error: busy")
     with pytest.raises(TapoError):
         await recordings.async_days()
+
+
+async def test_hub_recordings_of_a_slow_hub(
+    hass: HomeAssistant, hub: FakeCamera, no_account: MockConfigEntry, freezer: Any
+) -> None:
+    """The oldest months are left out, later when no day was found yet."""
+    freezer.move_to("2026-12-23 11:00:00+00:00")
+    await _setup(hass, no_account)
+    recordings = no_account.runtime_data.children[0].recordings
+    clock = 0.0
+
+    def search(start_date: str, end_date: str) -> list[dict[str, Any]]:
+        nonlocal clock
+        clock += 6
+        return [{"search_results_1": {"date": "20260802"}}] if start_date == "20260801" else []
+
+    hub.child.getRecordingsList.side_effect = search
+    with patch("custom_components.tapo_cameras.recordings.monotonic", lambda: clock):
+        assert await recordings.async_days() == ["2026-08-02"]
+    assert hub.child.getRecordingsList.call_count == 5, "December to August"
+    recordings._lists.clear()
+    hub.child.getRecordingsList.reset_mock()
+    hub.child.getRecordingsList.side_effect = lambda **period: search(period["start_date"], "") and []
+    with patch("custom_components.tapo_cameras.recordings.monotonic", lambda: clock):
+        assert await recordings.async_days() == []
+    assert hub.child.getRecordingsList.call_count == 11, "a minute, not the 36 months"
 
 
 @pytest.mark.parametrize(

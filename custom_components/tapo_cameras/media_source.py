@@ -57,7 +57,7 @@ class TapoMediaSource(MediaSource):
                 return await self._day(key, day, recordings)
             days = await recordings.async_days()
         except TapoError as err:
-            _LOGGER.debug("Recordings of %s%s not listed: %r", recordings.title, f", {day}" if day else "", err)
+            _LOGGER.warning("Recordings of %s%s not listed: %s", recordings.title, f", {day}" if day else "", err)
             raise BrowseError(
                 translation_domain=DOMAIN,
                 translation_key="recordings_failed",
