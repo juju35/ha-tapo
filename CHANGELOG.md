@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.3 - 2026-12-29
 
 ### Fixes
 - **Recordings of the cameras behind a hub** (H200, H500): their days are now looked for one month at a time instead of one year, because a hub may give up on a year too. When the hub is slow, the oldest months are left out rather than kept waiting for (#48).
