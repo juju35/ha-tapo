@@ -99,6 +99,41 @@ async def test_browse(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     assert today.children == []
 
 
+async def test_lists_kept(hass: HomeAssistant, loaded: MockConfigEntry, camera: FakeCamera) -> None:
+    """The days that are over are asked once, today's and yesterday's again after 30 s; a listed one plays at once."""
+    recordings = loaded.runtime_data.recordings
+    tapo = camera.tapo
+    clock = 1000.0
+
+    async def ask() -> tuple[int, int]:
+        tapo.getRecordingsList.reset_mock()
+        tapo.getRecordings.reset_mock()
+        await recordings.async_days()
+        for day in ("2026-12-21", "2026-12-22", "2026-12-23"):
+            await recordings.async_of_day(day)
+        return tapo.getRecordingsList.call_count, tapo.getRecordings.call_count
+
+    with patch.object(module, "monotonic", lambda: clock):
+        assert await ask() == (1, 3)
+        assert await ask() == (0, 0)
+        clock += 31
+        assert await ask() == (0, 2)
+        clock += 300
+        assert await ask() == (1, 2)
+        clock += 3600
+        assert await ask() == (1, 3)
+        clock += 31
+        tapo.getRecordings.reset_mock()
+        await recordings.async_file(Recording(NOON, NOON + 60))
+        assert tapo.getRecordings.call_count == 0
+        # Without today in the list, its first recording is not waited for.
+        tapo.getRecordingsList.return_value = [{"search_results_1": {"date": "20261222"}}]
+        clock += 300
+        assert (await ask())[0] == 1
+        clock += 31
+        assert (await ask())[0] == 1
+
+
 async def test_no_sd_card(hass: HomeAssistant, camera: FakeCamera, entry: MockConfigEntry) -> None:
     camera.state["getSdCardStatus"] = [False]
     assert await hass.config_entries.async_setup(entry.entry_id)

@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "tapo_cameras"
-VERSION: Final = "1.7.3"
+VERSION: Final = "1.7.4"
 
 CONF_CLOUD_PASSWORD: Final = "cloud_password"
 CONF_CONTROL_PORT: Final = "control_port"
@@ -43,6 +43,9 @@ RECORDINGS_SYNC_TRIES: Final = 3
 # Bytes of the recordings kept after being played, seconds a list of the camera is served again.
 RECORDINGS_CACHE_LIMIT: Final = 500_000_000
 RECORDINGS_LIST_CACHE: Final = 30.0
+# The same for the list of days once today is in it, and for the days that are over.
+RECORDINGS_DAYS_CACHE: Final = 300.0
+RECORDINGS_PAST_CACHE: Final = 3600.0
 # How far back the recordings of a camera behind a hub are looked for: calendar years, this one included.
 RECORDINGS_HUB_YEARS: Final = 3
 # Seconds after which the older months are left out, three times that while nothing was found: a slow hub would keep

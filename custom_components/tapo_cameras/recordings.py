@@ -47,9 +47,11 @@ from .const import (
     RECORDING_MAX_LENGTH,
     RECORDING_SETTLE,
     RECORDINGS_CACHE_LIMIT,
+    RECORDINGS_DAYS_CACHE,
     RECORDINGS_HUB_BUDGET,
     RECORDINGS_HUB_YEARS,
     RECORDINGS_LIST_CACHE,
+    RECORDINGS_PAST_CACHE,
     RECORDINGS_SYNC_INTERVAL,
     RECORDINGS_SYNC_TRIES,
 )
@@ -167,7 +169,11 @@ class Recordings:
         hub = coordinator.hub.recordings if coordinator.hub else None
         self._lock: asyncio.Lock = hub._lock if hub else asyncio.Lock()
         self._tasks: dict[Recording, asyncio.Task[Path]] = {}
+        # The camera's answers, with the time until which each one is served again.
         self._lists: dict[str, tuple[float, Any]] = {}
+        # What the camera listed, by day: these can be copied without asking it again.
+        self._listed: dict[str, frozenset[Recording]] = {}
+        self._audio_rate: int | None = None
         # Seconds the camera's clock is behind Home Assistant's.
         self._offset = 0
         self._failures: dict[Recording, int] = {}
@@ -212,14 +218,14 @@ class Recordings:
 
     # Lists
 
-    async def _async_cached(self, key: str, func: Any) -> Any:
-        """The camera's answer, kept a short while: the media browser and the cards ask the same lists."""
-        if (hit := self._lists.get(key)) is not None and monotonic() - hit[0] < RECORDINGS_LIST_CACHE:
+    async def _async_cached(self, key: str, func: Any, keep: Callable[[Any], float]) -> Any:
+        """The camera's answer, served again for `keep(answer)` seconds: the cards ask the same lists."""
+        if (hit := self._lists.get(key)) is not None and monotonic() < hit[0]:
             return hit[1]
         answer = await self._client.async_call(func)
         now = monotonic()
-        self._lists = {k: hit for k, hit in self._lists.items() if now - hit[0] < RECORDINGS_LIST_CACHE}
-        self._lists[key] = (now, answer)
+        self._lists = {k: hit for k, hit in self._lists.items() if now < hit[0]}
+        self._lists[key] = (now + keep(answer), answer)
         return answer
 
     async def async_days(self, oldest: str | None = None) -> list[str]:
@@ -228,7 +234,8 @@ class Recordings:
         last = dt_util.now() + timedelta(days=1)
         if self._coordinator.hub is None:
             end = f"{last:%Y%m%d}"
-            return _days(await self._async_cached("days", lambda tapo: tapo.getRecordingsList(end_date=end)))
+            answer = await self._async_cached("days", lambda tapo: tapo.getRecordingsList(end_date=end), _keep_days)
+            return _days(answer)
         # A hub gives up on a long search after about ten seconds, then answers nothing for a minute: one month at a
         # time, the latest first. The other requests of the hub's queue go between two of them.
         days: list[str] = []
@@ -245,7 +252,7 @@ class Recordings:
                 _LOGGER.debug("Recordings of %s: the hub is slow, those until %s are left out", self.title, end)
                 break
             try:
-                days += _days(await self._async_cached(f"days {start} {end}", _search(start, end)))
+                days += _days(await self._async_cached(f"days {start} {end}", _search(start, end), _keep_until(end)))
             except TapoError as err:
                 if not days:
                     raise
@@ -261,7 +268,7 @@ class Recordings:
         def ask(tapo: Tapo) -> tuple[Any, int]:
             return tapo.getRecordings(day.replace("-", "")), int(tapo.getTimeCorrection() or 0)
 
-        answer, self._offset = await self._async_cached(day, ask)
+        answer, self._offset = await self._async_cached(day, ask, _keep_until(day))
         found = set()
         for item in _items(answer):
             try:
@@ -270,6 +277,7 @@ class Recordings:
                 continue
             if 0 < recording.end - recording.start <= RECORDING_MAX_LENGTH:
                 found.add(recording)
+        self._listed[day] = frozenset(found)
         return sorted(found, key=lambda r: r.start)
 
     def local(self, timestamp: int) -> datetime:
@@ -288,6 +296,8 @@ class Recordings:
 
     async def _async_check(self, recording: Recording) -> None:
         """Only what the camera lists is copied from it: a made-up one, hours long, would fill the disk."""
+        if any(recording in listed for listed in self._listed.values()):
+            return
         # The day before and the next one too: the camera may be in another time zone.
         for days in (0, -1, 1):
             day = f"{self.local(recording.start) + timedelta(days=days):%Y-%m-%d}"
@@ -324,9 +334,10 @@ class Recordings:
     def _prepare(self, tapo: Tapo) -> tuple[Tapo | HubCamera, int | None, int]:
         """What the download needs. Runs in the executor, in the camera's queue."""
         tapo.getUserID()
-        rate = None
-        with contextlib.suppress(Exception):
-            rate = int(tapo.getAudioConfig()["audio_config"]["microphone"]["sampling_rate"]) * 1000
+        if self._audio_rate is None:
+            with contextlib.suppress(Exception):
+                self._audio_rate = int(tapo.getAudioConfig()["audio_config"]["microphone"]["sampling_rate"]) * 1000
+        rate = self._audio_rate
         offset = int(tapo.getTimeCorrection() or 0)
         if self._coordinator.hub is None:
             return tapo, rate, offset
@@ -412,6 +423,18 @@ def _days(answer: Any) -> list[str]:
         if isinstance(date := item.get("date"), str) and len(date) == 8 and date.isdigit()
     }
     return sorted(days, reverse=True)
+
+
+def _keep_days(answer: Any) -> float:
+    """The list of days changes with the first recording of a day: once today is in it, not before tomorrow."""
+    return RECORDINGS_DAYS_CACHE if f"{dt_util.now():%Y-%m-%d}" in _days(answer) else RECORDINGS_LIST_CACHE
+
+
+def _keep_until(day: str) -> Callable[[Any], float]:
+    """A list that ends before yesterday changes no more: a recording past midnight, or a clock ahead, may still
+    add to yesterday's."""
+    past = day.replace("-", "") < f"{dt_util.now() - timedelta(days=1):%Y%m%d}"
+    return lambda _: RECORDINGS_PAST_CACHE if past else RECORDINGS_LIST_CACHE
 
 
 def _search(start: str, end: str) -> Callable[[Tapo], Any]:
