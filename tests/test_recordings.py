@@ -471,6 +471,43 @@ async def test_play_while_copying_cut(hass: HomeAssistant, loaded: MockConfigEnt
 
 
 @pytest.mark.usefixtures("streamed")
+async def test_play_while_copying_never_finished(
+    hass: HomeAssistant, loaded: MockConfigEntry, camera: FakeCamera, hass_client
+) -> None:
+    """A hub that never says it sent it whole: the end of the copy ends the playlist."""
+
+    async def transceive(_payload):
+        yield Sent(b"first.", b"a")
+        yield Sent(b"second", b"b")
+
+    camera.tapo.getMediaSession.side_effect = lambda *_: SimpleNamespace(transceive=transceive)
+    recordings, recording = loaded.runtime_data.recordings, Recording(NOON, NOON + 60)
+    assert await recordings.async_playlist(recording)
+    await recordings.async_file(recording)
+    text = await recordings.async_playlist(recording)
+    assert text is not None
+    assert "ENDLIST" in text
+
+
+async def test_ffmpeg_stops(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    """FFmpeg gone on the way: no playlist any more, the copy goes on and the log stays quiet."""
+    ffmpeg = tmp_path / "ffmpeg"
+    ffmpeg.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    ffmpeg.chmod(0o755)
+    live = module.Live(tmp_path, str(ffmpeg), None)
+    await live.feed(b"video", b"a", 8)
+    assert live._process is not None
+    await live._process.wait()
+    for _ in range(50):
+        await live.feed(b"video", b"a", 8)
+    assert live.failed
+    assert await live.playlist("/x") is None
+    await live.end()
+    await live.finish()
+    assert not [record for record in caplog.records if record.name == "asyncio" and record.levelname == "WARNING"]
+
+
+@pytest.mark.usefixtures("streamed")
 async def test_segments_dropped(hass: HomeAssistant, loaded: MockConfigEntry, camera: FakeCamera) -> None:
     """The segments of the last recordings only are kept."""
     StreamedDownloader.whole.set()

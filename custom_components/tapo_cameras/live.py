@@ -64,12 +64,14 @@ class Live:
         self._packets += 1
         try:
             if self._process is not None:
+                if self._process.returncode is not None:
+                    raise RuntimeError(f"FFmpeg stopped ({self._process.returncode})")
                 self._write(video, audio)
                 return
             self._waiting.append((video, audio))
             if audio or self._packets >= _SILENT_PACKETS:
                 await self._start(kind if audio else None)
-        except (OSError, RuntimeError) as err:
+        except Exception as err:  # noqa: BLE001 - the copy goes on, whatever happens here
             _LOGGER.debug("A recording can't be played while it is copied: %s", err)
             self.fail()
 
@@ -82,7 +84,8 @@ class Live:
                 return
             try:
                 await self._start(None)
-            except (OSError, RuntimeError):
+            except Exception as err:  # noqa: BLE001 - as above
+                _LOGGER.debug("A recording can't be played while it is copied: %s", err)
                 self.fail()
                 return
         self._ended = True
