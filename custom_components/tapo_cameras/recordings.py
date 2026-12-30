@@ -408,6 +408,9 @@ class Recordings:
             if live is not None:
                 await self._hass.async_add_executor_job(_make_live, live.folder, kept or set())
             await self._async_fetch(recording, target, live)
+            if live is not None:
+                # Some hubs never say that they sent it whole.
+                await live.end()
         finally:
             if live is not None:
                 await live.finish()

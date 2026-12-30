@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1 - 2026-12-30
+
+### Fixes
+- **Playing while copying**: when FFmpeg stops on the way, the player is told at once and takes the whole recording, and the log no longer fills up.
+- **Playing while copying, behind a hub** that never says it sent the recording whole: it plays to its end, instead of starting again from the copy.
+
 ## 1.8.0 - 2026-12-30
 
 ### Features
