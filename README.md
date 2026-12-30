@@ -122,7 +122,7 @@ Copy `custom_components/tapo_cameras/` to `/config/custom_components/tapo_camera
 
 ### Recordings
 
-**Media → Tapo Cameras** lists the cameras with an SD card, their days and their recordings, on Home Assistant's clock. The camera sends one recording at a time: the first play waits for the copy, a few seconds for a one-minute recording. Without the copy option, the recordings played stay in a temporary folder, up to 500 MB, the ones used least recently dropped first.
+**Media → Tapo Cameras** lists the cameras with an SD card, their days and their recordings, on Home Assistant's clock. The camera sends one recording at a time: from here, the first play waits for the whole copy, a few seconds for a one-minute recording. [Camera](https://github.com/juju35/ha-camera) 4.37.0 or newer plays it while it is copied. Without the copy option, the recordings played stay in a temporary folder, up to 500 MB, the ones used least recently dropped first.
 
 **For administrators only**: the option is set on each camera. The copies are not covered when they are in a media folder, which Home Assistant shows to every user: with both options, choose a folder outside of it, allowed in `allowlist_external_dirs`.
 
@@ -202,7 +202,7 @@ data:
 - Settings: the camera's local API on port 443, signed in as `admin` with the Tapo account password (the camera's own rule), through the `pytapo` library. Every refresh is one batched request (unused requests left out, slow and unsupported ones every 10 minutes); every call goes through one queue per camera, run in the executor; a request that timed out is not retried at once, as it may still be running
 - Stream: RTSP on port 554 with the camera account (`stream1` = HD, `stream2` = SD; `stream6` and `stream7` for the telephoto lens of a dual-lens camera). Snapshots are taken from the running stream when there is one, so they don't use one of the camera's two stream slots
 - Talking: Tapo cameras take no sound over RTSP. While two-way audio is turned on, the live view goes through a small relay inside Home Assistant, on `127.0.0.1` only: it passes the stream on without decoding it, announces a microphone channel in it, and sends the voice to the camera over port 8800 with the Tapo account password
-- Recordings: listed through the local API, then copied over port 8800 with the Tapo account password, one at a time per camera, and turned into MP4 with FFmpeg without re-encoding the video
+- Recordings: listed through the local API, then copied over port 8800 with the Tapo account password, one at a time per camera, and turned into MP4 with FFmpeg without re-encoding the video; for a player that asks for it, into HLS segments too as they come
 - Detections: ONVIF pull point on port 2020 with the camera account, pulled every 20 s at most (the camera answers as soon as something happens), subscription renewed before it expires
 - Sound detections (baby crying, barking, meowing, glass break): the cameras don't send them through ONVIF, so the local API is asked every 5 s, while at least one of them is turned on, for the latest detections listed on the SD card and for the last alarm. **Without an SD card they may not be detected**: the C840 calls every last alarm "motion", so its baby crying sensor needs a card
 

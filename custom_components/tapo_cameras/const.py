@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "tapo_cameras"
-VERSION: Final = "1.7.4"
+VERSION: Final = "1.8.0"
 
 CONF_CLOUD_PASSWORD: Final = "cloud_password"
 CONF_CONTROL_PORT: Final = "control_port"
@@ -54,6 +54,11 @@ RECORDINGS_HUB_BUDGET: Final = 20.0
 # Seconds after its end from which a recording can be read, and the longest one believed.
 RECORDING_SETTLE: Final = 65
 RECORDING_MAX_LENGTH: Final = 86_400
+# Played while it is copied: seconds of it there before it starts, seconds a player waits for them, and recordings
+# whose segments are kept per camera.
+RECORDING_LIVE_START: Final = 6.0
+RECORDING_LIVE_WAIT: Final = 45.0
+RECORDINGS_LIVE_KEPT: Final = 2
 
 DEFAULT_CONTROL_PORT: Final = 443
 DEFAULT_ONVIF_PORT: Final = 2020

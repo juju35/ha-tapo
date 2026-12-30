@@ -44,7 +44,7 @@ from .const import (
 from .coordinator import TapoCoordinator
 from .events import OnvifEvents
 from .model import is_hub
-from .recordings import Recordings, RecordingView
+from .recordings import LiveView, Recordings, RecordingView
 from .relay import TalkRelay
 from .sounds import SoundDetections
 
@@ -84,6 +84,7 @@ ENTITY_SERVICES = {
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the camera actions (pan/tilt and presets) and the address of the recordings."""
     hass.http.register_view(RecordingView(hass))
+    hass.http.register_view(LiveView(hass))
     # Home Assistant before 2025.10: registered by the camera platform instead (camera.py).
     if hasattr(service, "async_register_platform_entity_service"):
         for name, (schema, method) in ENTITY_SERVICES.items():

@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
 import struct
+import subprocess
+import sys
 import time
 from datetime import datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
+from types import SimpleNamespace
 from typing import ClassVar
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -81,6 +85,7 @@ async def recordings(hass: HomeAssistant, camera: FakeCamera, tmp_path: Path, fr
     with (
         patch.object(module, "Downloader", FakeDownloader),
         patch.object(module, "gettempdir", lambda: str(tmp_path / "tmp")),
+        patch("custom_components.tapo_cameras.live._POLL", 0),  # the clock is frozen for asyncio.sleep
     ):
         yield tmp_path
 
@@ -346,3 +351,182 @@ async def test_hevc_recording(hass: HomeAssistant, loaded: MockConfigEntry, hass
     cached = recordings._cache / f"{NOON}-{NOON + 60}.mp4"
     cached.write_bytes(_mp4(b"hev1"))
     assert await (await client.get(media.url)).read() == _mp4(b"hvc1")
+
+
+FAKE_FFMPEG = """#!{python}
+import pathlib, sys
+folder = pathlib.Path(sys.argv[-1]).parent
+data = sys.stdin.buffer.read(6)
+(folder / "init.mp4").write_bytes(b"init")
+(folder / "0.m4s").write_bytes(data)
+head = '#EXTM3U\\n#EXT-X-TARGETDURATION:6\\n#EXT-X-MAP:URI="init.mp4"\\n#EXTINF:6.0,\\n0.m4s\\n'
+(folder / "index.m3u8").write_text(head)
+(folder / "1.m4s").write_bytes(sys.stdin.buffer.read())
+(folder / "index.m3u8").write_text(head + "#EXTINF:2.0,\\n1.m4s\\n#EXT-X-ENDLIST\\n")
+"""
+
+
+class Sent(SimpleNamespace):
+    """What the camera sends: a piece of the recording, or its last word."""
+
+    def __init__(self, video: bytes = b"", audio: bytes = b"") -> None:
+        super().__init__(mimetype="video/mp2t", plaintext=video, audioPayload=audio, audioPayloadType=8)
+        if not video:
+            self.mimetype, self.plaintext = "application/json", b'{"params": {"status": "finished"}}'
+
+
+class StreamedDownloader(FakeDownloader):
+    """Reads the recording through the camera's session, as the library does; again after `cuts` failures."""
+
+    cuts = 0
+    whole: ClassVar[asyncio.Event]
+
+    def __init__(self, tapo, *args, **kwargs) -> None:
+        super().__init__(tapo, *args, **kwargs)
+        self.tapo = tapo
+
+    async def download(self):
+        FakeDownloader.asked.append((self.start, self.end))
+        for cut in range(StreamedDownloader.cuts + 1):
+            stream = self.tapo.getMediaSession("download").transceive("{}")
+            async for answer in stream:
+                yield {"currentAction": "Downloading"}
+                if answer.mimetype != "video/mp2t" or cut < StreamedDownloader.cuts:
+                    break
+            await stream.aclose()
+        self.path.write_bytes(b"whole")
+        yield {"currentAction": "Converting"}
+
+
+@pytest.fixture
+def streamed(camera: FakeCamera, tmp_path: Path):
+    """The camera sends the first seconds at once, the rest when `StreamedDownloader.whole` is set."""
+    ffmpeg = tmp_path / "ffmpeg"
+    ffmpeg.write_text(FAKE_FFMPEG.format(python=sys.executable), encoding="utf-8")
+    ffmpeg.chmod(0o755)
+    StreamedDownloader.whole, StreamedDownloader.cuts = asyncio.Event(), 0
+
+    async def transceive(_payload):
+        yield Sent(b"first.", b"a")
+        await StreamedDownloader.whole.wait()
+        yield Sent(b"second", b"b")
+        yield Sent()
+
+    camera.tapo.getMediaSession.side_effect = lambda *_: SimpleNamespace(transceive=transceive)
+    with (
+        patch.object(module, "Downloader", StreamedDownloader),
+        patch.object(module, "get_ffmpeg_manager", lambda _: SimpleNamespace(binary=str(ffmpeg))),
+    ):
+        yield
+    StreamedDownloader.whole.set()
+
+
+@pytest.mark.usefixtures("streamed")
+async def test_play_while_copying(
+    hass: HomeAssistant, loaded: MockConfigEntry, hass_client, hass_client_no_auth
+) -> None:
+    clip = f"{ROOT}/{loaded.entry_id}/2026-12-22/{NOON}-{NOON + 60}"
+    media = await async_resolve_media(hass, f"{clip}.m3u8", None)
+    assert media.mime_type == "application/vnd.apple.mpegurl"
+    client, anonymous = await hass_client(), await hass_client_no_auth()
+    assert (await anonymous.get(media.url)).status == HTTPStatus.UNAUTHORIZED
+
+    # Played while the camera has not sent it whole; two players, one copy.
+    first, second = await asyncio.gather(client.get(media.url), client.get(media.url))
+    text = await first.text()
+    assert first.content_type == media.mime_type
+    assert text == await second.text()
+    assert "#EXT-X-START:TIME-OFFSET=0" in text
+    assert "ENDLIST" not in text
+    segment = next(line for line in text.splitlines() if line.startswith("/api/"))
+    assert f'URI="{segment.removesuffix("0.m4s")}init.mp4"' in text
+    # The player has no other credentials than the address.
+    assert await (await anonymous.get(segment)).read() == b"first."
+    for wrong in (segment.replace("0.m4s", "index.m3u8"), segment.replace("0.m4s", "9.m4s"), segment[:-9] + "x/0.m4s"):
+        assert (await anonymous.get(wrong)).status == HTTPStatus.NOT_FOUND, wrong
+
+    StreamedDownloader.whole.set()
+    # Asked for the file meanwhile: the same copy.
+    file = await client.get(f"/api/{DOMAIN}/recordings/{loaded.entry_id}/{NOON}-{NOON + 60}.mp4")
+    assert await file.read() == b"whole"
+    text = await (await client.get(media.url)).text()
+    assert "ENDLIST" in text
+    assert await (await anonymous.get(segment.replace("0.m4s", "1.m4s"))).read() == b"second"
+    assert FakeDownloader.asked == [(NOON, NOON + 60)]
+    # Copied: its file from then on.
+    media = await async_resolve_media(hass, f"{clip}.m3u8", None)
+    assert (media.mime_type, media.url.endswith(".mp4")) == ("video/mp4", True)
+
+
+@pytest.mark.usefixtures("streamed")
+async def test_play_while_copying_cut(hass: HomeAssistant, loaded: MockConfigEntry, hass_client) -> None:
+    """The library starts again from the start: no playlist, the file once it is whole."""
+    StreamedDownloader.cuts = 1
+    StreamedDownloader.whole.set()
+    client = await hass_client()
+    url = f"/api/{DOMAIN}/recordings/{loaded.entry_id}/{NOON}-{NOON + 60}"
+    assert (await client.get(f"{url}.m3u8")).status == HTTPStatus.NOT_FOUND
+    assert await (await client.get(f"{url}.mp4")).read() == b"whole"
+    assert (await client.get(f"/api/{DOMAIN}/recordings/{loaded.entry_id}/1-2.m3u8")).status == HTTPStatus.NOT_FOUND
+
+
+@pytest.mark.usefixtures("streamed")
+async def test_segments_dropped(hass: HomeAssistant, loaded: MockConfigEntry, camera: FakeCamera) -> None:
+    """The segments of the last recordings only are kept."""
+    StreamedDownloader.whole.set()
+    starts = [NOON + 100 * i for i in range(4)]
+    camera.tapo.getRecordings.side_effect = lambda _: [
+        {f"search_video_results_{i}": {"startTime": start, "endTime": start + 60}} for i, start in enumerate(starts, 1)
+    ]
+    recordings = loaded.runtime_data.recordings
+    for start in starts:
+        assert await recordings.async_playlist(Recording(start, start + 60))
+        await recordings.async_file(Recording(start, start + 60))
+        while recordings._tasks:
+            await asyncio.sleep(0)
+    folders = {path.name for path in (recordings._cache / "live").iterdir()}
+    assert folders == {f"{start}-{start + 60}" for start in starts[-2:]}
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs FFmpeg")
+@pytest.mark.parametrize("silent", [False, True])
+async def test_real_segments(tmp_path: Path, silent: bool) -> None:
+    """FFmpeg itself: played before the end, with the sound the camera sends apart."""
+
+    def ffmpeg(*args: str) -> bytes:
+        return subprocess.run(["ffmpeg", "-v", "error", *args], capture_output=True, check=True).stdout
+
+    source = "testsrc=size=320x180:rate=15:duration=20"
+    video = ffmpeg(
+        *("-f", "lavfi", "-i", source, "-c:v", "libx264", "-preset", "ultrafast", "-g", "30", "-pix_fmt", "yuv420p"),
+        *("-f", "mpegts", "-"),
+    )
+    audio = ffmpeg("-f", "lavfi", "-i", "sine=duration=20", "-ar", "8000", "-ac", "1", "-f", "alaw", "-")
+    live = module.Live(tmp_path, "ffmpeg", None)
+    pieces = 200
+
+    def piece(data: bytes, i: int) -> bytes:
+        return data[len(data) * i // pieces : len(data) * (i + 1) // pieces]
+
+    for i in range(pieces * 3 // 4):
+        await live.feed(piece(video, i), b"" if silent else piece(audio, i), 8)
+    text = await asyncio.wait_for(live.playlist("/x"), 20)
+    assert text is not None
+    assert "ENDLIST" not in text
+    for i in range(pieces * 3 // 4, pieces):
+        await live.feed(piece(video, i), b"" if silent else piece(audio, i), 8)
+    await live.end()
+    await live.finish()
+    assert not live.failed
+    text = await live.playlist("/x")
+    assert text is not None
+    assert "ENDLIST" in text
+    entries = "stream=codec_name:format=duration"
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", entries, "-of", "csv=p=0", str(tmp_path / "index.m3u8")],
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout.split()
+    assert set(probe[:-1]) == ({"h264"} if silent else {"h264", "aac"})
+    assert 19 < float(probe[-1]) < 21
