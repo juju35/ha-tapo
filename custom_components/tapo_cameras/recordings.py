@@ -12,6 +12,7 @@ import contextlib
 import logging
 import os
 import re
+import secrets
 import shutil
 import stat
 import struct
@@ -27,6 +28,7 @@ from typing import TYPE_CHECKING, Any, BinaryIO
 from aiohttp import web
 from homeassistant.auth.models import User
 from homeassistant.components import websocket_api
+from homeassistant.components.ffmpeg import get_ffmpeg_manager
 from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView, current_request
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -47,12 +49,16 @@ from .const import (
     RECORDING_MAX_LENGTH,
     RECORDING_SETTLE,
     RECORDINGS_CACHE_LIMIT,
+    RECORDINGS_DAYS_CACHE,
     RECORDINGS_HUB_BUDGET,
     RECORDINGS_HUB_YEARS,
     RECORDINGS_LIST_CACHE,
+    RECORDINGS_LIVE_KEPT,
+    RECORDINGS_PAST_CACHE,
     RECORDINGS_SYNC_INTERVAL,
     RECORDINGS_SYNC_TRIES,
 )
+from .live import SEGMENT, Live
 from .model import is_camera
 
 if TYPE_CHECKING:
@@ -61,6 +67,9 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 URL = f"/api/{DOMAIN}/recordings/{{key}}/{{name}}"
+LIVE_URL = f"/api/{DOMAIN}/live/{{token}}/{{name}}"
+PLAYLIST_SUFFIX = ".m3u8"
+PLAYLIST_MIME_TYPE = "application/vnd.apple.mpegurl"
 _FILE = re.compile(r"^(\d{1,10})-(\d{1,10})\.mp4$")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _COPY = re.compile(r"^\d{2}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.mp4$")
@@ -167,7 +176,13 @@ class Recordings:
         hub = coordinator.hub.recordings if coordinator.hub else None
         self._lock: asyncio.Lock = hub._lock if hub else asyncio.Lock()
         self._tasks: dict[Recording, asyncio.Task[Path]] = {}
+        # Those played while they are copied, the latest last.
+        self._live: dict[Recording, Live] = {}
+        # The camera's answers, with the time until which each one is served again.
         self._lists: dict[str, tuple[float, Any]] = {}
+        # What the camera listed, by day: these can be copied without asking it again.
+        self._listed: dict[str, frozenset[Recording]] = {}
+        self._audio_rate: int | None = None
         # Seconds the camera's clock is behind Home Assistant's.
         self._offset = 0
         self._failures: dict[Recording, int] = {}
@@ -212,14 +227,14 @@ class Recordings:
 
     # Lists
 
-    async def _async_cached(self, key: str, func: Any) -> Any:
-        """The camera's answer, kept a short while: the media browser and the cards ask the same lists."""
-        if (hit := self._lists.get(key)) is not None and monotonic() - hit[0] < RECORDINGS_LIST_CACHE:
+    async def _async_cached(self, key: str, func: Any, keep: Callable[[Any], float]) -> Any:
+        """The camera's answer, served again for `keep(answer)` seconds: the cards ask the same lists."""
+        if (hit := self._lists.get(key)) is not None and monotonic() < hit[0]:
             return hit[1]
         answer = await self._client.async_call(func)
         now = monotonic()
-        self._lists = {k: hit for k, hit in self._lists.items() if now - hit[0] < RECORDINGS_LIST_CACHE}
-        self._lists[key] = (now, answer)
+        self._lists = {k: hit for k, hit in self._lists.items() if now < hit[0]}
+        self._lists[key] = (now + keep(answer), answer)
         return answer
 
     async def async_days(self, oldest: str | None = None) -> list[str]:
@@ -228,7 +243,8 @@ class Recordings:
         last = dt_util.now() + timedelta(days=1)
         if self._coordinator.hub is None:
             end = f"{last:%Y%m%d}"
-            return _days(await self._async_cached("days", lambda tapo: tapo.getRecordingsList(end_date=end)))
+            answer = await self._async_cached("days", lambda tapo: tapo.getRecordingsList(end_date=end), _keep_days)
+            return _days(answer)
         # A hub gives up on a long search after about ten seconds, then answers nothing for a minute: one month at a
         # time, the latest first. The other requests of the hub's queue go between two of them.
         days: list[str] = []
@@ -245,7 +261,7 @@ class Recordings:
                 _LOGGER.debug("Recordings of %s: the hub is slow, those until %s are left out", self.title, end)
                 break
             try:
-                days += _days(await self._async_cached(f"days {start} {end}", _search(start, end)))
+                days += _days(await self._async_cached(f"days {start} {end}", _search(start, end), _keep_until(end)))
             except TapoError as err:
                 if not days:
                     raise
@@ -261,7 +277,7 @@ class Recordings:
         def ask(tapo: Tapo) -> tuple[Any, int]:
             return tapo.getRecordings(day.replace("-", "")), int(tapo.getTimeCorrection() or 0)
 
-        answer, self._offset = await self._async_cached(day, ask)
+        answer, self._offset = await self._async_cached(day, ask, _keep_until(day))
         found = set()
         for item in _items(answer):
             try:
@@ -270,6 +286,7 @@ class Recordings:
                 continue
             if 0 < recording.end - recording.start <= RECORDING_MAX_LENGTH:
                 found.add(recording)
+        self._listed[day] = frozenset(found)
         return sorted(found, key=lambda r: r.start)
 
     def local(self, timestamp: int) -> datetime:
@@ -288,6 +305,8 @@ class Recordings:
 
     async def _async_check(self, recording: Recording) -> None:
         """Only what the camera lists is copied from it: a made-up one, hours long, would fill the disk."""
+        if any(recording in listed for listed in self._listed.values()):
+            return
         # The day before and the next one too: the camera may be in another time zone.
         for days in (0, -1, 1):
             day = f"{self.local(recording.start) + timedelta(days=days):%Y-%m-%d}"
@@ -295,38 +314,82 @@ class Recordings:
                 return
         raise UnknownRecordingError(recording.name)
 
-    async def async_file(self, recording: Recording) -> Path:
-        """The recording as an MP4 file, copied from the camera unless it already is here."""
+    async def async_here(self, recording: Recording) -> Path | None:
+        """The recording's file when it was copied already."""
         await self._hass.async_add_executor_job(_keep_private, self._temp)
-        cached = self._cache / f"{recording.name}.mp4"
-        known = [cached]
+        known = [self._cache / f"{recording.name}.mp4"]
         if self.synced:
             known.insert(0, self._copy_path(f"{self.local(recording.start):%Y-%m-%d}", recording))
-        if (path := await self._hass.async_add_executor_job(_first_file, known)) is not None:
+        return await self._hass.async_add_executor_job(_first_file, known)
+
+    async def async_file(self, recording: Recording) -> Path:
+        """The recording as an MP4 file, copied from the camera unless it already is here."""
+        if (path := await self.async_here(recording)) is not None:
             # A copy made before 1.6.5 may still have the tag Safari doesn't play.
             await self._hass.async_add_executor_job(_tag_hevc, path)
             return path
         await self._async_check(recording)
-        path = await self._async_copy(recording, cached)
-        await self._hass.async_add_executor_job(_trim, self._cache, RECORDINGS_CACHE_LIMIT, path)
-        return path
+        return await asyncio.shield(self._copy(recording, self._cache / f"{recording.name}.mp4"))
 
-    async def _async_copy(self, recording: Recording, target: Path) -> Path:
+    async def async_playlist(self, recording: Recording) -> str | None:
+        """The HLS playlist of a recording, copied from the camera meanwhile; None: only its file can be played."""
+        if (live := self._live.get(recording)) is None or (live.failed and recording not in self._tasks):
+            if await self.async_here(recording) is not None:
+                return None
+            await self._async_check(recording)
+            live = await self._async_live(recording)
+        if live is None:
+            return None
+        return await live.playlist(LIVE_URL.format(token=live.token, name="").rstrip("/"))
+
+    async def _async_live(self, recording: Recording) -> Live | None:
+        """Start its copy, to be played on the way; None when it is being copied without that."""
+        folder = self._cache / "live"
+        live = Live(folder / recording.name, get_ffmpeg_manager(self._hass).binary, self._audio_rate)
+        if recording in self._tasks:
+            # Another player asked for it meanwhile.
+            return self._live.get(recording)
+        self._live.pop(recording, None)
+        self._live[recording] = live
+        idle = [r for r in self._live if r not in self._tasks and r != recording]
+        for old in idle[: max(0, len(idle) - RECORDINGS_LIVE_KEPT + 1)]:
+            del self._live[old]
+        kept = {r.name for r in self._live if r != recording}
+        self._copy(recording, self._cache / f"{recording.name}.mp4", live, kept)
+        return live
+
+    def live_segments(self, token: str) -> Path | None:
+        """The folder of the segments with this address."""
+        lives = self._live.values()
+        return next(
+            (live.folder for live in lives if secrets.compare_digest(live.token.encode(), token.encode())), None
+        )
+
+    def _copy(
+        self, recording: Recording, target: Path, live: Live | None = None, kept: set[str] | None = None
+    ) -> asyncio.Task[Path]:
         """Copy it once, whoever waits for it: a player that gives up doesn't stop the copy."""
         if (task := self._tasks.get(recording)) is None:
             task = self._entry.async_create_background_task(
-                self._hass, self._async_download(recording, target), f"{DOMAIN} recording {recording.name}"
+                self._hass, self._async_download(recording, target, live, kept), f"{DOMAIN} recording {recording.name}"
             )
             self._tasks[recording] = task
-            task.add_done_callback(lambda _: self._tasks.pop(recording, None))
-        return await asyncio.shield(task)
+            task.add_done_callback(lambda done: self._copied(recording, done))
+        return task
+
+    def _copied(self, recording: Recording, task: asyncio.Task[Path]) -> None:
+        self._tasks.pop(recording, None)
+        # Nobody may be waiting for the file: the player has the segments.
+        if not task.cancelled() and (err := task.exception()) is not None:
+            _LOGGER.debug("Recording %s of %s not copied: %s", recording.name, self.title, err)
 
     def _prepare(self, tapo: Tapo) -> tuple[Tapo | HubCamera, int | None, int]:
         """What the download needs. Runs in the executor, in the camera's queue."""
         tapo.getUserID()
-        rate = None
-        with contextlib.suppress(Exception):
-            rate = int(tapo.getAudioConfig()["audio_config"]["microphone"]["sampling_rate"]) * 1000
+        if self._audio_rate is None:
+            with contextlib.suppress(Exception):
+                self._audio_rate = int(tapo.getAudioConfig()["audio_config"]["microphone"]["sampling_rate"]) * 1000
+        rate = self._audio_rate
         offset = int(tapo.getTimeCorrection() or 0)
         if self._coordinator.hub is None:
             return tapo, rate, offset
@@ -338,17 +401,38 @@ class Recordings:
         mac = re.sub(r"[^0-9A-F]", "", str(self._coordinator.data.basic_info.get("mac")).upper())
         return HubCamera(tapo, mac) if self._hub_download and len(mac) == 12 else tapo, rate, offset
 
-    async def _async_download(self, recording: Recording, target: Path) -> Path:
+    async def _async_download(
+        self, recording: Recording, target: Path, live: Live | None = None, kept: set[str] | None = None
+    ) -> Path:
+        try:
+            if live is not None:
+                await self._hass.async_add_executor_job(_make_live, live.folder, kept or set())
+            await self._async_fetch(recording, target, live)
+        finally:
+            if live is not None:
+                await live.finish()
+        if target.parent == self._cache:
+            await self._hass.async_add_executor_job(_trim, self._cache, RECORDINGS_CACHE_LIMIT, target)
+        return target
+
+    async def _async_fetch(self, recording: Recording, target: Path, live: Live | None) -> None:
         async with self._lock:
             # What the library would ask the camera while it streams, asked beforehand through the camera's queue.
             tapo, rate, offset = await self._client.async_call(self._prepare)
             self._offset = offset
+            if live is not None:
+                live.audio_rate = rate
             part = target.parent / f".{recording.name}"
             await self._hass.async_add_executor_job(_make_empty, part)
             last: dict[str, Any] = {}
             try:
                 downloader = Downloader(
-                    tapo, recording.start, recording.end, offset, outputDirectory=str(part), fileName=target.name
+                    live.watch(tapo) if live else tapo,
+                    recording.start,
+                    recording.end,
+                    offset,
+                    outputDirectory=str(part),
+                    fileName=target.name,
                 )
                 downloader.audio_sample_rate = rate
                 if isinstance(tapo, HubCamera):
@@ -364,7 +448,6 @@ class Recordings:
                 raise TapoError(str(err) or type(err).__name__) from err
             finally:
                 await self._hass.async_add_executor_job(lambda: shutil.rmtree(part, ignore_errors=True))
-        return target
 
     # Copy of every recording
 
@@ -392,7 +475,7 @@ class Recordings:
                 if await self._hass.async_add_executor_job(target.is_file):
                     continue
                 try:
-                    await self._async_copy(recording, target)
+                    await asyncio.shield(self._copy(recording, target))
                 except TapoError as err:
                     self._failures[recording] = self._failures.get(recording, 0) + 1
                     _LOGGER.debug("Recording %s of %s not copied: %s", recording.name, self._client.host, err)
@@ -412,6 +495,18 @@ def _days(answer: Any) -> list[str]:
         if isinstance(date := item.get("date"), str) and len(date) == 8 and date.isdigit()
     }
     return sorted(days, reverse=True)
+
+
+def _keep_days(answer: Any) -> float:
+    """The list of days changes with the first recording of a day: once today is in it, not before tomorrow."""
+    return RECORDINGS_DAYS_CACHE if f"{dt_util.now():%Y-%m-%d}" in _days(answer) else RECORDINGS_LIST_CACHE
+
+
+def _keep_until(day: str) -> Callable[[Any], float]:
+    """A list that ends before yesterday changes no more: a recording past midnight, or a clock ahead, may still
+    add to yesterday's."""
+    past = day.replace("-", "") < f"{dt_util.now() - timedelta(days=1):%Y%m%d}"
+    return lambda _: RECORDINGS_PAST_CACHE if past else RECORDINGS_LIST_CACHE
 
 
 def _search(start: str, end: str) -> Callable[[Tapo], Any]:
@@ -453,10 +548,27 @@ def _make_empty(folder: Path) -> None:
     folder.mkdir(parents=True)
 
 
+def _make_live(folder: Path, kept: set[str]) -> None:
+    """An empty folder for the segments, those of the other recordings dropped but the `kept` ones."""
+    _make_empty(folder)
+    for other in folder.parent.iterdir():
+        if other != folder and other.name not in kept:
+            shutil.rmtree(other, ignore_errors=True)
+
+
 def _move(source: Path, target: Path) -> bool:
     if not source.is_file():
         return False
     source.replace(target)
+    return True
+
+
+def _segment(path: Path) -> bool:
+    """A segment that is there, the first one named the way Safari plays it."""
+    if not path.is_file():
+        return False
+    if path.name == "init.mp4":
+        _tag_hevc(path)
     return True
 
 
@@ -532,19 +644,51 @@ class RecordingView(HomeAssistantView):
 
     async def get(self, request: web.Request, key: str, name: str) -> web.StreamResponse:
         recordings = get_recordings(self._hass, key)
-        recording = parse_name(name)
+        playlist = name.endswith(PLAYLIST_SUFFIX)
+        recording = parse_name(f"{name.removesuffix(PLAYLIST_SUFFIX)}.mp4" if playlist else name)
         if recordings is None or recording is None:
             return web.Response(status=404)
         if not recordings.allowed(request.get(KEY_HASS_USER)):
             return web.Response(status=403)
         try:
+            if playlist:
+                if (text := await recordings.async_playlist(recording)) is None:
+                    return web.Response(status=404)
+                headers = {"Cache-Control": "no-store"}
+                return web.Response(text=text, content_type=PLAYLIST_MIME_TYPE, headers=headers)
             path = await recordings.async_file(recording)
         except UnknownRecordingError:
             return web.Response(status=404)
+        except TimeoutError:
+            return web.Response(status=504)  # to be asked again: the copy goes on
         except (TapoError, OSError) as err:
             _LOGGER.warning("A recording could not be read from the camera: %s", err)
             return web.Response(status=502)
         return web.FileResponse(path, headers={"Content-Type": "video/mp4", "Cache-Control": "private, max-age=86400"})
+
+
+class LiveView(HomeAssistantView):
+    """Serves the segments of a recording being copied.
+
+    A player can't sign each address: the token in it, drawn for this copy, is only given in the playlist.
+    """
+
+    url = LIVE_URL
+    name = f"api:{DOMAIN}:live"
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    async def get(self, request: web.Request, token: str, name: str) -> web.StreamResponse:
+        folders = (recordings.live_segments(token) for recordings in all_recordings(self._hass))
+        folder = next((folder for folder in folders if folder is not None), None)
+        if folder is None or not SEGMENT.match(name):
+            return web.Response(status=404)
+        path = folder / name
+        if not await self._hass.async_add_executor_job(_segment, path):
+            return web.Response(status=404)
+        return web.FileResponse(path, headers={"Content-Type": "video/mp4", "Cache-Control": "private, max-age=3600"})
 
 
 def current_user() -> User | None:

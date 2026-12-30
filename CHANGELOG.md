@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0 - 2026-12-30
+
+### Features
+- **Recordings played while they are copied** from the camera, instead of once they are whole: with [ha-camera](https://github.com/juju35/ha-camera) 4.37.0 or newer. The media browser still waits for the whole copy. When the camera stops sending on the way, the recording plays once it is whole, as before.
+
+### Performance
+- **Recordings listed faster**: the days that are over are asked to the camera once an hour instead of every 30 seconds, and the list of days every 5 minutes once today is in it. Going back to a day already seen no longer waits for the camera.
+- **Recordings played sooner**: a recording the camera already listed is copied right away, without listing its day again first.
+
 ## 1.7.3 - 2026-12-29
 
 ### Fixes

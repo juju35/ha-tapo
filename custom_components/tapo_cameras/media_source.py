@@ -1,7 +1,8 @@
 """Media source: the recordings of each camera's SD card, by day.
 
 Identifiers: `<camera>`, `<camera>/2026-12-23`, `<camera>/2026-12-23/<start>-<end>`, where `<camera>` is its config
-entry id, followed by `.` and its own id when it is behind a hub.
+entry id, followed by `.` and its own id when it is behind a hub. A player of HLS adds `.m3u8` to a recording: it gets
+a playlist that is played while the recording is copied, or its file when it was copied already.
 """
 
 from __future__ import annotations
@@ -20,7 +21,16 @@ from homeassistant.core import HomeAssistant
 
 from .api import TapoError
 from .const import DOMAIN
-from .recordings import URL, Recordings, all_recordings, current_user, get_recordings, parse_name
+from .recordings import (
+    PLAYLIST_MIME_TYPE,
+    PLAYLIST_SUFFIX,
+    URL,
+    Recordings,
+    all_recordings,
+    current_user,
+    get_recordings,
+    parse_name,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,9 +50,13 @@ class TapoMediaSource(MediaSource):
 
     async def async_resolve_media(self, item: MediaSourceItem) -> PlayMedia:
         key, _, rest = (item.identifier or "").partition("/")
-        name = f"{rest.rpartition('/')[2]}.mp4"
-        if self._recordings(key) is None or parse_name(name) is None:
+        stem = rest.rpartition("/")[2]
+        name = f"{stem.removesuffix(PLAYLIST_SUFFIX)}.mp4"
+        recordings, recording = self._recordings(key), parse_name(name)
+        if recordings is None or recording is None:
             raise Unresolvable(translation_domain=DOMAIN, translation_key="recording_not_found")
+        if stem.endswith(PLAYLIST_SUFFIX) and await recordings.async_here(recording) is None:
+            return PlayMedia(URL.format(key=key, name=stem), PLAYLIST_MIME_TYPE)
         return PlayMedia(URL.format(key=key, name=name), MIME_TYPE)
 
     async def async_browse_media(self, item: MediaSourceItem) -> BrowseMediaSource:
