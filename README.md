@@ -129,7 +129,7 @@ Copy `custom_components/tapo_cameras/` to `/config/custom_components/tapo_camera
 
 **For administrators only**: the option is set on each camera. The copies are not covered when they are in a media folder, which Home Assistant shows to every user: with both options, choose a folder outside of it, allowed in `allowlist_external_dirs`.
 
-The copies are plain files, `<folder>/<camera>/2026-12-23/10-15-00_10-16-02.mp4`: a minute of HD video takes about 10 to 20 MB, so mind the disk space with continuous recording. A recording in progress shows about a minute after it ends.
+The copies are plain files, `<folder>/<camera>/2026-12-23/10-15-00_10-16-02.mp4`: a minute of HD video takes about 10 to 20 MB, so mind the disk space with continuous recording. Behind a hub, the hub's name comes first: `<folder>/<hub>_<camera>/…`. Playing a recording does not put it there: only the copy option does. A recording in progress shows about a minute after it ends.
 
 ### Talking through a camera
 
