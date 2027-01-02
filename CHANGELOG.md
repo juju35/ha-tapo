@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.2 - 2027-01-02
+
+### Maintenance
+- Documentation and development tools updated; nothing changes in the integration.
+
 ## 1.8.1 - 2026-12-30
 
 ### Fixes
